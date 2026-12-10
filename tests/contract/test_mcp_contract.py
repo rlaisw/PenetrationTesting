@@ -107,16 +107,18 @@ def test_mcp_action_schema_is_additive_and_ask_schema_is_unchanged(server):
 
 
 def test_client_origin_is_additive_on_exactly_the_desktop_lanes(server):
-    """Spec 053 (T010) + no-open-microsoft-word (round 2): the session-origin
-    argument reaches EXACTLY the six desktop tools (FR-001) plus the four
-    office-v2 fast-path tools (server-side remote guard) — no other tool
-    gains it — and it is optional everywhere with an empty-string default
-    (absent = today's local default, FR-002)."""
+    """Spec 053 (T010) + no-open-microsoft-word (round 2) + spec 058: the
+    session-origin argument reaches EXACTLY the six desktop tools (FR-001)
+    plus the four office-v2 fast-path tools plus the browser-control lane
+    (spec 058, additive) — no other tool gains it — and it is optional
+    everywhere with an empty-string default (absent = today's local
+    default, FR-002)."""
     tools = asyncio.run(server.list_tools())
     by_name = {tool.name: tool for tool in tools}
     desktop = {"hermes_file_task", "hermes_launch_app", "hermes_office_task",
                "hermes_run_command", "hermes_run_powershell", "mcp_action",
-               "doc_write_v2", "doc_read_v2", "xls_write_v2", "ppt_write_v2"}
+               "doc_write_v2", "doc_read_v2", "xls_write_v2",
+               "ppt_write_v2", "hermes_browser_task"}
     carrying = {name for name, tool in by_name.items()
                 if isinstance(tool.inputSchema, dict)
                 and "client_origin" in tool.inputSchema.get("properties", {})}

@@ -6,6 +6,7 @@ Hermetic: fake scripts + temp dirs. Matrix refs: D02, D05, D06.
 from __future__ import annotations
 
 import json
+import re
 import textwrap
 
 import pytest
@@ -111,11 +112,34 @@ def test_render_page_contains_download_edit_slides(tmp_path):
     (dest / "01_p.svg").write_text(SVG)
     (dest / "02_p.svg").write_text(SVG)
     html = completion.render_completion_page(cfg, "proj_20260101", "deck_1")
-    assert "http://test/exports/proj_20260101/deck_1.pptx" in html  # frozen URL family
+    # root-relative download control (bug user-cannot-access-powerpoint-download-link:
+    # an absolute loopback base dead-ends through the Chat UI /decks proxy)
+    assert "/exports/proj_20260101/deck_1.pptx" in html
+    assert "http://test/exports/proj_20260101/deck_1.pptx" not in html
     assert "ask in chat" in html.lower() or "revise page" in html.lower()  # edit path
     assert html.count("<img") == 2
-    assert "slides/01_p.svg" in html and "slides/02_p.svg" in html
+    # root-relative slide src (bug powerpoint-slide-cannot-display-in-preview-mode:
+    # a bare "slides/..." resolves against /decks/<project>/ when Next strips the
+    # trailing slash, dropping the stem segment and 404ing through the /decks proxy)
+    assert "/decks/proj_20260101/deck_1/slides/01_p.svg" in html
+    assert "/decks/proj_20260101/deck_1/slides/02_p.svg" in html
+    assert 'src="slides/' not in html
     assert 'name="viewport"' in html  # responsive (T008)
+
+
+def test_render_page_never_carries_a_loopback_href(tmp_path):
+    # bug user-cannot-access-powerpoint-url-in-preview-edit-mode: the served
+    # Preview/Edit page must never bake the loopback base into its ⬇ href —
+    # remote browsers resolve localhost to themselves and the deck dies.
+    # Mirrors the deploy-battery lock in deploy/battery.py (scenario_completion_page).
+    cfg = make_cfg(tmp_path)
+    ws = project(cfg, pages=1)
+    dest = ws / "previews" / "deck_1"
+    dest.mkdir(parents=True)
+    (dest / "01_p.svg").write_text(SVG)
+    html = completion.render_completion_page(cfg, "proj_20260101", "deck_1")
+    assert not re.search(r'href="http://localhost:28080/', html)
+    assert not re.search(r'href="http(s)?://[^"]*/exports/', html)
 
 
 def test_render_degraded_page_honest(tmp_path):  # D05
@@ -126,7 +150,8 @@ def test_render_degraded_page_honest(tmp_path):  # D05
     (dest / ".degraded").write_text("failed\n")
     html = completion.render_completion_page(cfg, "proj_20260101", "deck_1")
     assert "preview unavailable" in html.lower()
-    assert "http://test/exports/proj_20260101/deck_1.pptx" in html  # download intact
+    # download intact — root-relative (bug user-cannot-access-powerpoint-download-link)
+    assert "/exports/proj_20260101/deck_1.pptx" in html
     assert "<img" not in html  # no fabricated slides
 
 

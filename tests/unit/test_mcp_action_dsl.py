@@ -1541,6 +1541,9 @@ HERMES_LANES = (
     "hermes_office_task",
     "hermes_run_command",
     "hermes_run_powershell",
+    # spec 058/059: the browser-control lane is remote-aware like its
+    # siblings (the eleven-tool set — mirrors tests/contract/test_mcp_contract.py)
+    "hermes_browser_task",
 )
 # no-open-microsoft-word (round 2): the office v2 fast-path tools carry the
 # bound client_origin too — the server-side remote guard reads it

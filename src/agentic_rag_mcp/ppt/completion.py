@@ -103,7 +103,11 @@ def render_completion_page(cfg: Config, project_id: str, stem: str) -> str:
     if not artifact_exists(cfg, project_id, stem):
         raise FileNotFoundError(f"no artifact {stem} in project {project_id}")
     slides, degraded = _slides_for(cfg, project_id, stem)
-    download_url = f"{cfg.ppt_exports_url_base.rstrip('/')}/{project_id}/{stem}.pptx"
+    # Bug user-cannot-access-powerpoint-download-link: keep the button
+    # root-relative — the page may be served through the Chat UI's /decks
+    # proxy, where an absolute loopback base (localhost:28080, WSL host
+    # only) would dead-end for every other browser (spec 052 pattern).
+    download_url = f"/exports/{project_id}/{stem}.pptx"
     title = html.escape(f"{project_id} · {stem}")
 
     if degraded or not slides:
@@ -115,7 +119,8 @@ def render_completion_page(cfg: Config, project_id: str, stem: str) -> str:
     else:
         body_slides = "".join(
             f'<div class="slide"><p class="meta">Page {i}</p>'
-            f'<img src="slides/{html.escape(name)}" alt="Slide {i}" loading="lazy"></div>'
+            f'<img src="/decks/{project_id}/{stem}/slides/{html.escape(name)}" '
+            f'alt="Slide {i}" loading="lazy"></div>'
             for i, name in enumerate(slides, start=1)
         )
         meta = f"{len(slides)} slide(s)"

@@ -511,6 +511,13 @@ _WORD_PRINT_ERRORS = {
 }
 
 
+# the-direct-word-office-lane... (2026-12-08): wait for the FIRST SSE frame
+# this long, then fail honestly with a classified error naming the bridge —
+# never surface a bare queue.Empty (which read as "(Empty)" in chat and
+# misattributed a powered-off client machine to the host's OfficeMCP)
+_SSE_HANDSHAKE_TIMEOUT_S = 10.0
+
+
 class OfficeProxy:
     """One persistent legacy-SSE MCP session to OfficeMCP (via the docker0
     bridge). A background reader thread feeds a queue; calls correlate by
@@ -528,12 +535,23 @@ class OfficeProxy:
 
     def _start_session(self) -> None:
         self._events: queue.Queue[str] = __import__("queue").Queue()
+        self._conn_error: BaseException | None = None
         self._sse = httpx.stream(
             "GET", f"{self.base}/sse",
             headers={"Accept": "text/event-stream"}, timeout=self.timeout_s)
         t = threading.Thread(target=self._reader, daemon=True)
         t.start()
-        endpoint = self._events.get(timeout=10)
+        try:
+            endpoint = self._events.get(timeout=_SSE_HANDSHAKE_TIMEOUT_S)
+        except queue.Empty:
+            if self._conn_error is not None:
+                raise ConnectionError(
+                    f"OfficeMCP bridge {self.base} connection failed: "
+                    f"{self._conn_error}") from self._conn_error
+            raise ConnectionError(
+                f"OfficeMCP bridge {self.base} did not answer within "
+                f"{int(_SSE_HANDSHAKE_TIMEOUT_S)}s — machine may be off, "
+                "firewalled, or the bridge is not running") from None
         if not endpoint.startswith("/"):
             raise ConnectionError("bad SSE endpoint from OfficeMCP")
         self._endpoint = endpoint
@@ -551,7 +569,10 @@ class OfficeProxy:
                 for line in r.iter_lines():
                     if line.startswith("data:"):
                         self._events.put(line[5:].strip())
-        except Exception:  # noqa: BLE001 — the stream died; _ensure re-opens
+        except Exception as exc:  # noqa: BLE001 — the stream died; _ensure re-opens
+            # captured so _start_session's handshake wait can classify the
+            # failure honestly instead of surfacing an anonymous queue.Empty
+            self._conn_error = exc
             self._endpoint = None
 
     def _post(self, obj: dict, timeout_s: float | None = None) -> None:

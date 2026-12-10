@@ -62,7 +62,15 @@ if gateway_up; then
     echo "  Gateway: already up on :8642 — NOT restarting"
 else
     hermes gateway restart -y --detach >/dev/null 2>&1
-    for _ in $(seq 1 6); do
+    # The gateway binds :8642 only AFTER every mcp_servers entry connects;
+    # an unreachable remote client (e.g. a301-11120 powered off) costs ~60s
+    # per entry in connect timeouts — ~4 minutes total. Wait that long, and
+    # do NOT re-run this script against a mid-start life (restart resets the clock).
+    # 2026-12-08: remote client entries now carry connect_timeout: 5 in
+    # ~/.hermes/config.yaml (+profiles), so offline clients cost ~20s total
+    # (was 4min05s at the 60s default). The 6-min window is pure margin and
+    # early-exits via `gateway_up && break`.
+    for _ in $(seq 1 72); do
         sleep 5
         gateway_up && break
     done

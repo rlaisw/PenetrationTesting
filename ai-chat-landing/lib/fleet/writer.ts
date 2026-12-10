@@ -261,6 +261,9 @@ function gatewayEntryBlock(key: string, url: string): string[] {
     // canonical Host — the client's service 400s without it (DEPLOY.md)
     `      Host: 127.0.0.1:${key.startsWith("WindowsMCP") ? "8800" : "8888"}`,
     "    enabled: true",
+    // fleet desktops power off routinely — keep the gateway's 60s default
+    // connect timeout from delaying every boot ~60s per offline client
+    "    connect_timeout: 5",
   ]
 }
 

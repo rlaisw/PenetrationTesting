@@ -5,6 +5,7 @@ export type ProfileErrorCode =
   | "provision_failed"
   | "registry_unavailable"
   | "profile_misconfigured"
+  | "profile_provision_unconfigured"
   | "profile_auth_failed"
   | "profile_disabled"
   | "profile_missing"
@@ -23,6 +24,7 @@ export const PROFILE_ERRORS: Record<ProfileErrorCode, { status: number; message:
   provision_failed: { status: 500, message: "Your assistant profile could not be created. Try again." },
   registry_unavailable: { status: 503, message: "Profile setup is temporarily unavailable." },
   profile_misconfigured: { status: 500, message: "Your assistant profile is not configured correctly. Contact the administrator." },
+  profile_provision_unconfigured: { status: 500, message: "Assistant profile routing is missing its provision token; contact the administrator to fix the deployment." },
   profile_auth_failed: { status: 401, message: "Your assistant access is not valid. Contact the administrator." },
   profile_disabled: { status: 403, message: "Your assistant profile is disabled." },
   profile_missing: { status: 404, message: "Your assistant profile was not found." },

@@ -30,6 +30,7 @@ import pytest
 from agentic_rag_mcp.mcp_action import actions as actions_module
 from agentic_rag_mcp.mcp_action import health as health_module
 from agentic_rag_mcp.windows_mcp import client as windows_client
+from agentic_rag_mcp.windows_mcp.client import _DEFERRAL
 
 FIXTURE = (
     Path(__file__).parents[1] / "fixtures" / "mcp_action" / "malicious_printers.json"
@@ -301,6 +302,53 @@ def test_validation_error_names_the_windows_mcp_lane_recovery_hint(
     _assert_sanitized_error(result)
     assert "windows-mcp-lane-unavailable" in result["reason"]
     assert "schtasks /run /tn windows-mcp-server" in result["reason"]
+    assert host.call_count == 2
+
+
+def test_validation_error_distinguishes_control_unavailable_from_transport(
+    reviewed_actions, host
+):
+    """bug set-default-printer-office-mcp-fail-come-back-again: a
+    CONTROL_UNAVAILABLE tool error (target desktop control locked/no
+    interactive session) is NOT a transport outage — it must surface the
+    unlock/reconnect remedy, never the generic 'host transport failed'."""
+    host.return_value = {
+        "status": "error",
+        "reason": (
+            'error:windows-mcp-tool-error — {"code": "CONTROL_UNAVAILABLE", '
+            '"status": {"state": "unavailable", "generation": 452, '
+            '"wait_seconds": 0.0}}'
+        ),
+    }
+
+    result = _run(reviewed_actions.validate_default_printer("Microsoft Print to PDF"))
+
+    _assert_sanitized_error(result)
+    assert "windows-mcp-control-unavailable" in result["reason"]
+    assert "unlock or reconnect" in result["reason"]
+    assert "not a transport failure" in result["reason"]
+    assert "host transport failed" not in result["reason"]
+    assert host.call_count == 2
+
+
+def test_validation_error_distinguishes_user_control_deferral_from_transport(
+    reviewed_actions, host
+):
+    """bug a301-11120-mcp-connection-fail: when the USER_CONTROL consent
+    retries exhaust (the desktop user stayed active / the approval prompt
+    went unanswered), call_tool returns the honest _DEFERRAL envelope —
+    that must surface the prompt/retry remedy, never the generic
+    'host transport failed' that reads as a broken connection."""
+    host.return_value = {"status": "blocked", "reason": _DEFERRAL}
+
+    result = _run(reviewed_actions.validate_default_printer("Microsoft Print to PDF"))
+
+    _assert_sanitized_error(result)
+    assert "windows-mcp-deferred-user-active" in result["reason"]
+    assert "approval prompt" in result["reason"]
+    assert "ask again in a few seconds" in result["reason"]
+    assert "The connection is fine" in result["reason"]
+    assert "host transport failed" not in result["reason"]
     assert host.call_count == 2
 
 

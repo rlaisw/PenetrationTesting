@@ -296,6 +296,37 @@ async def _invoke(script: str, timeout: int) -> dict[str, Any]:
                     "the Scheduled Task: schtasks /run /tn windows-mcp-server"
                 ),
             )
+        # bug set-default-printer-office-mcp-fail-come-back-again: a
+        # service-state tool error (CONTROL_UNAVAILABLE = the target desktop
+        # control is locked/no interactive session) is NOT a transport outage
+        # and must not be reported as "host transport failed" — surface the
+        # real remedy (unlock/reconnect the desktop) instead.
+        if lane_reason and "CONTROL_UNAVAILABLE" in lane_reason:
+            raise _ActionError(
+                "host control unavailable",
+                reason=(
+                    "error:windows-mcp-control-unavailable — the target "
+                    "desktop control is unavailable (machine locked or no "
+                    "interactive session); unlock or reconnect it (console/"
+                    "RDP), then retry. The lane and bridge are up — this is "
+                    "not a transport failure."
+                ),
+            )
+        # bug a301-11120-mcp-connection-fail: the USER_CONTROL consent-wait
+        # exhaustion returns an honest deferral (the desktop user stayed
+        # active / the approval prompt went unanswered — nothing ran) —
+        # that is NOT a connection failure; surface the real remedy.
+        if lane_reason and "USER_CONTROL" in lane_reason:
+            raise _ActionError(
+                "host deferred the call",
+                reason=(
+                    "error:windows-mcp-deferred-user-active — the target "
+                    "desktop deferred the request while its user is active "
+                    "(an approval prompt may be waiting there); nothing ran; "
+                    "answer the prompt on the machine or ask again in a few "
+                    "seconds. The connection is fine."
+                ),
+            )
         raise _ActionError("host transport failed")
     return parse_marked_json(out.get("text", ""))
 

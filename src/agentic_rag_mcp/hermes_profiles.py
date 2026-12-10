@@ -28,6 +28,10 @@ PROFILE_ERRORS: dict[str, tuple[int, str]] = {
     "provision_failed": (500, "Your assistant profile could not be created. Try again."),
     "registry_unavailable": (503, "Profile setup is temporarily unavailable."),
     "profile_misconfigured": (500, "Your assistant profile is not configured correctly. Contact the administrator."),
+    # bug unable-to-open-chrome-local-hermes-agent-call-failed-illegal-header-value-bearer:
+    # an empty provision token must refuse honestly — a bare 'Bearer '
+    # header raises a raw httpx ValueError that escapes every handler
+    "profile_provision_unconfigured": (500, "Assistant profile routing is missing its provision token; contact the administrator to fix the deployment."),
     "profile_auth_failed": (401, "Your assistant access is not valid. Contact the administrator."),
     "profile_disabled": (403, "Your assistant profile is disabled."),
     "profile_missing": (404, "Your assistant profile was not found."),
@@ -128,6 +132,12 @@ def ensure_profile(
 ) -> dict:
     if not oid.strip():
         raise ProfileError("identity_required")
+    # bug unable-to-open-chrome-local-hermes-agent-call-failed-illegal-header-value-bearer:
+    # with no token configured, the header would be a bare 'Bearer ' — httpx
+    # raises a raw ValueError ('Illegal header value') that escapes every
+    # handler and reaches the user. Refuse honestly BEFORE building it.
+    if not cfg.provision_token.strip():
+        raise ProfileError("profile_provision_unconfigured")
     payload = {"slug": assert_slug(slug), "oid": oid, "email": email, "displayName": display_name}
     headers = {"authorization": f"Bearer {cfg.provision_token}", "content-type": "application/json"}
     own_client = client is None

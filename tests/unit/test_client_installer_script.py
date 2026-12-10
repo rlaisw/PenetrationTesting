@@ -15,11 +15,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INSTALLER = REPO_ROOT / "windows" / "client-install.ps1"
 
-COMPONENTS = ("windows-mcp", "office-mcp", "port-bridge", "firewall-rules", "health-script")
+COMPONENTS = ("windows-mcp", "office-mcp", "playwright-mcp", "port-bridge", "firewall-rules", "health-script")
 DEPENDENCIES = {
     "windows-mcp": [],
     "office-mcp": [],
-    "port-bridge": ["windows-mcp", "office-mcp"],
+    "port-bridge": ["windows-mcp", "office-mcp", "playwright-mcp"],
     "firewall-rules": ["port-bridge"],
     "health-script": [],
 }
@@ -38,6 +38,9 @@ def test_pin_table_present_and_wellformed() -> None:
     assert re.search(r"\$PIN_HEALTH_SCRIPT_SHA256\s*=\s*'([0-9a-f]{64})'", src)
     assert re.search(r"\$PIN_WINDOWS_MCP_VERSION\s*=\s*['\"][^'\"]+['\"]", src)
     assert re.search(r"\$PIN_OFFICE_MCP_VERSION\s*=\s*['\"][^'\"]+['\"]", src)
+    # spec 058/059: the browser engine pin + the pinned npm install
+    assert re.search(r"\$PIN_PLAYWRIGHT_MCP_VERSION\s*=\s*['\"][^'\"]+['\"]", src)
+    assert "@playwright/mcp@" in src
 
 
 def test_summary_vocabulary_and_result_line() -> None:
@@ -327,6 +330,6 @@ def test_component_failures_name_component_and_continue_independents() -> None:
         "the runner converts thrown errors into a named FAIL"
     )
     assert "catch" in runner
-    assert "foreach ($port in 8800, 8888, 18800, 18888)" in src, (
+    assert "foreach ($port in 8800, 8888, 3002, 18800, 18888, 18300)" in src, (
         "self-check re-verifies every port after all components ran"
     )

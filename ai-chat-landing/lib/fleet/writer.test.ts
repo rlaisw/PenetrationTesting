@@ -39,6 +39,7 @@ const GATEWAY_FIXTURE = [
   "    headers:",
   "      Host: 127.0.0.1:8800",
   "    enabled: true",
+  "    connect_timeout: 5",
   "  WindowsMCP:",
   "    url: http://127.0.0.1:8800/sse",
   "    headers:",

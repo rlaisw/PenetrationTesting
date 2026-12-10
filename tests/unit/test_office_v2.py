@@ -457,3 +457,90 @@ class TestWriteDocV2NoOpenMicrosoftWord:
         # the literal rides `data` (never agent-composed code)
         sent = posts[0]["json"]["params"]["arguments"]["data"]
         assert "hello raymond\\nhello raymond" in sent
+
+
+class TestLaneUnavailableDiagnosis:
+    """the-direct-word-office-lane-returned-an-error (2026-12-08): a remote
+    v2 failure must surface a classified error naming the target machine and
+    its bridge — never a bare queue.Empty read as '(Empty)' in chat with a
+    host-service remedy that misattributed a powered-off client."""
+
+    def _bare_proxy(self, base_url):
+        proxy = OfficeProxy.__new__(OfficeProxy)
+        proxy.base = base_url
+        proxy.timeout_s = 180.0
+        return proxy
+
+    def test_start_session_classifies_a_refused_connect(self, monkeypatch):
+        class _Refused:
+            def __enter__(self):
+                raise office_proxy.httpx.ConnectError(
+                    "All connection attempts failed")
+
+            def __exit__(self, *args):
+                return False
+
+        monkeypatch.setattr(office_proxy.httpx, "stream",
+                            lambda *a, **k: _Refused())
+        monkeypatch.setattr(office_proxy, "_SSE_HANDSHAKE_TIMEOUT_S", 0.5)
+        proxy = self._bare_proxy(
+            "http://a301-11120.tvb-oa.tvb.org.hk:18888")
+
+        with pytest.raises(ConnectionError) as ei:
+            proxy._start_session()
+
+        message = str(ei.value)
+        assert "a301-11120.tvb-oa.tvb.org.hk:18888" in message
+        assert "connection failed" in message
+        assert "All connection attempts failed" in message
+
+    def test_start_session_names_a_silent_bridge(self, monkeypatch):
+        class _Silent:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def iter_lines(self):
+                yield from ()   # connected, but no SSE frame ever arrives
+
+        monkeypatch.setattr(office_proxy.httpx, "stream",
+                            lambda *a, **k: _Silent())
+        monkeypatch.setattr(office_proxy, "_SSE_HANDSHAKE_TIMEOUT_S", 0.2)
+        proxy = self._bare_proxy(
+            "http://nmgl-6130.tvb-oa.tvb.org.hk:18888")
+
+        with pytest.raises(ConnectionError) as ei:
+            proxy._start_session()
+
+        message = str(ei.value)
+        assert "nmgl-6130.tvb-oa.tvb.org.hk:18888" in message
+        assert "did not answer" in message
+        assert "bridge is not running" in message
+
+    def test_remote_envelope_names_machine_and_bridge(self):
+        from agentic_rag_mcp.server import _v2_unreachable_reason
+        reason = _v2_unreachable_reason(
+            ConnectionError("OfficeMCP bridge "
+                            "http://a301-11120.tvb-oa.tvb.org.hk:18888 "
+                            "connection failed: All connection attempts failed"),
+            "http://a301-11120.tvb-oa.tvb.org.hk:18888", "a301-11120")
+        assert "a301-11120's OfficeMCP bridge" in reason
+        assert "18888" in reason
+        assert "AGI Client bridge isn't running" in reason
+        assert "then retry" in reason
+        assert "nothing ran on any machine" in reason
+        assert "Empty" not in reason      # no raw exception class names
+
+    def test_local_envelope_keeps_service_hint_without_class_names(self):
+        from agentic_rag_mcp.server import _v2_unreachable_reason
+        reason = _v2_unreachable_reason(
+            RuntimeError(""),
+            None, None,
+            "; the documents cannot be written until the "
+            "officemcp-server service runs")
+        assert "OfficeMCP is unreachable" in reason
+        assert "officemcp-server service runs" in reason
+        assert "no diagnostic available" in reason   # never '(RuntimeError)'
+        assert "RuntimeError" not in reason

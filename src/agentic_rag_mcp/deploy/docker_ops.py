@@ -87,6 +87,16 @@ def recreate_container(container: str, image: str, report) -> None:
     # aggregate. Re-derived on every redeploy; absent/invalid -> the
     # lane falls back to the raw+explanation presentation.
     win_cpus = _windows_logical_processors()
+    # bug unable-to-open-chrome-local-hermes-agent-call-failed-illegal-header-value-bearer:
+    # HERMES_PROVISION_TOKEN is REQUIRED, not optional — a container created
+    # without it makes every signed-in desktop lane die on a bare 'Bearer '
+    # header (hermes_profiles.ensure_profile). Never silently skip it.
+    if not os.environ.get("HERMES_PROVISION_TOKEN"):
+        raise RuntimeError(
+            "HERMES_PROVISION_TOKEN is not set in the deployer's environment — "
+            "the sidecar cannot provision user profiles without it and every "
+            "signed-in desktop lane would fail. Export it (the same value as "
+            "the Chat UI's PROFILES_PROVISION_TOKEN), then re-run the deploy.")
     run_cmd = [
         "docker", "run", "-d", "--name", container,
         "--network", "docker_default",

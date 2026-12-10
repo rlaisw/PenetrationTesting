@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from agentic_rag_mcp.deploy import docker_ops
@@ -36,12 +38,19 @@ def test_recreate_run_command_carries_documents_mount():
             stderr = ""
         return P()
 
-    with mock.patch.object(docker_ops, "_run", side_effect=fake_run):
+    with mock.patch.object(docker_ops, "_run", side_effect=fake_run), \
+            mock.patch.dict(os.environ, {"HERMES_PROVISION_TOKEN": "test-token"}):
         docker_ops.recreate_container("agentic-rag", "agentic-rag-mcp:latest", report)
 
     home = os.path.expanduser("~")
     run_cmd = next(c for c in calls if c[:3] == ["docker", "run", "-d"])
     volumes = [run_cmd[i + 1] for i, a in enumerate(run_cmd) if a == "-v"]
+    # bug unable-to-open-chrome…-illegal-header-value-bearer: the provision
+    # token MUST ride the container env — its absence breaks every
+    # signed-in desktop lane (bare 'Bearer ' header)
+    token_flags = [run_cmd[i + 1] for i, a in enumerate(run_cmd)
+                   if a == "-e" and run_cmd[i + 1].startswith("HERMES_PROVISION_TOKEN=")]
+    assert token_flags == ["HERMES_PROVISION_TOKEN=test-token"], run_cmd
 
     # V1a: the documents mount (FR-001)
     assert f"{home}/agentic-rag-docs:/data/rag-docs" in volumes, volumes
@@ -76,8 +85,28 @@ def test_recreate_creates_documents_folder_before_run():
             stderr = ""
         return P()
 
-    with mock.patch.object(docker_ops, "_run", side_effect=fake_run):
+    with mock.patch.object(docker_ops, "_run", side_effect=fake_run), \
+            mock.patch.dict(os.environ, {"HERMES_PROVISION_TOKEN": "test-token"}):
         docker_ops.recreate_container("agentic-rag", "img", report)
 
     assert "mkdir" in order and "run" in order
     assert order.index("mkdir") < order.index("run"), order
+
+
+def test_recreate_without_provision_token_fails_loudly():
+    """bug unable-to-open-chrome…-illegal-header-value-bearer: a token-less
+    container silently breaks every signed-in desktop lane — the recreate
+    must refuse to run, never ship the broken container."""
+    report = _Report()
+    env = {k: v for k, v in os.environ.items()
+           if k != "HERMES_PROVISION_TOKEN"}
+    with mock.patch.dict(os.environ, env, clear=True), \
+            mock.patch.object(docker_ops, "_run") as fake_run:
+        with pytest.raises(RuntimeError) as exc:
+            docker_ops.recreate_container("agentic-rag", "img", report)
+        assert "HERMES_PROVISION_TOKEN" in str(exc.value)
+        assert "PROFILES_PROVISION_TOKEN" in str(exc.value)
+    # the pre-run mkdir may happen, but NO container was ever created
+    for call in fake_run.call_args_list:
+        cmd = call.args[0]
+        assert cmd[:3] != ["docker", "run", "-d"], cmd

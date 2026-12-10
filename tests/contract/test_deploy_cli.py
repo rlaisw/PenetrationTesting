@@ -20,7 +20,8 @@ CONTRACT_SCENARIOS = [
     "honest-errors", "chat-ui-liveness", "stop-generation",   # spec 027
     "hermes-file-task",                                     # spec 028
     "hermes-launch-app",                                    # spec 029
-    "hermes-office-task", "office-routing",                 # spec 030 + bug office-routing-flake
+    "hermes-office-task",                                   # spec 030
+    "browser-control", "office-routing",                    # spec 058 + bug office-routing-flake
     "ask-first",                                            # spec 045
     "antv-chart", "antv-infographic", "chart-in-deck", "chat-journey",
 ]

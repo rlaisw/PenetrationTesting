@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { parseDeckLink } from "./deck-url"
 
 describe("parseDeckLink", () => {
-  it("derives the page URL from an exports URL", () => {
+  it("rebuilds an exports URL same-origin (drops the loopback origin)", () => {
     const link = parseDeckLink(
       "http://localhost:28080/exports/dify_20261018/dify_20261018_032504.pptx"
     )
@@ -12,25 +12,21 @@ describe("parseDeckLink", () => {
     expect(link!.projectId).toBe("dify_20261018")
     expect(link!.stem).toBe("dify_20261018_032504")
     expect(link!.downloadUrl).toBe(
-      "http://localhost:28080/exports/dify_20261018/dify_20261018_032504.pptx"
+      "/exports/dify_20261018/dify_20261018_032504.pptx"
     )
-    expect(link!.pageUrl).toBe(
-      "http://localhost:28080/decks/dify_20261018/dify_20261018_032504/"
-    )
+    expect(link!.pageUrl).toBe("/decks/dify_20261018/dify_20261018_032504/")
   })
 
-  it("derives the downloads URL from a decks page URL", () => {
+  it("rebuilds a decks page URL same-origin (drops any foreign origin)", () => {
     const link = parseDeckLink(
-      "http://localhost:28080/decks/dify_20261018/dify_20261018_032504/"
+      "https://some-other-host.example/decks/dify_20261018/dify_20261018_032504/"
     )
     expect(link).not.toBeNull()
     expect(link!.kind).toBe("page")
     expect(link!.downloadUrl).toBe(
-      "http://localhost:28080/exports/dify_20261018/dify_20261018_032504.pptx"
+      "/exports/dify_20261018/dify_20261018_032504.pptx"
     )
-    expect(link!.pageUrl).toBe(
-      "http://localhost:28080/decks/dify_20261018/dify_20261018_032504/"
-    )
+    expect(link!.pageUrl).toBe("/decks/dify_20261018/dify_20261018_032504/")
   })
 
   it("accepts a decks URL without the trailing slash", () => {
@@ -39,6 +35,7 @@ describe("parseDeckLink", () => {
     )
     expect(link).not.toBeNull()
     expect(link!.kind).toBe("page")
+    expect(link!.pageUrl).toBe("/decks/dify_20261018/dify_20261018_032504/")
   })
 
   it("returns null for non-deck URLs", () => {

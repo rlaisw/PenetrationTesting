@@ -30,6 +30,12 @@ import sys
 FORWARDS = [
     ("0.0.0.0", 18800, "127.0.0.1", 8800),  # windows-mcp (desktop lanes)
     ("0.0.0.0", 18888, "127.0.0.1", 8888),  # officemcp (office lane)
+    # spec 058 amendment (2026-12-09): the client's OWN Playwright MCP
+    # (playwright-mcp-server task, --isolated --port 3002 --host 127.0.0.1)
+    # drives its own visible browser instance on this machine; the agent
+    # lane reaches it through this forward. Skipped silently if the
+    # Playwright MCP task is absent (bridge logs, other forwards unaffected).
+    ("0.0.0.0", 18300, "127.0.0.1", 3002),  # playwright-mcp (browser lane)
 ]
 
 

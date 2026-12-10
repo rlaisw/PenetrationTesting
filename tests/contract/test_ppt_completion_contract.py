@@ -168,7 +168,10 @@ def test_completion_page_served(env):
     resp = _page(app, exported["page_url"].replace("http://test", ""))
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
-    assert exported["url"] in resp.text  # download control → frozen URL
+    # download control → root-relative (bug user-cannot-access-powerpoint-download-link:
+    # the page may be served through the Chat UI /decks proxy, where an absolute
+    # loopback base would dead-end for every remote browser)
+    assert exported["url"].replace("http://test", "") in resp.text
     assert "revise page" in resp.text.lower()  # edit path
     assert exported["url"] == f"http://test/exports/{pid}/deck_120000.pptx"  # D01 frozen
 
@@ -214,7 +217,8 @@ def test_degraded_artifact_renders_honestly(env):
     resp = _page(app, exported["page_url"].replace("http://test", ""))
     assert resp.status_code == 200
     assert "preview unavailable" in resp.text.lower()
-    assert exported["url"] in resp.text  # download intact
+    # download intact — root-relative (bug user-cannot-access-powerpoint-download-link)
+    assert exported["url"].replace("http://test", "") in resp.text
     assert "<img" not in resp.text
 
 

@@ -1,6 +1,7 @@
 """Spec 051 — profile helpers (U23–U28)."""
 
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -87,6 +88,33 @@ def test_ensure_success_and_retry():
     assert json.loads(calls[0].content)["email"] == "a@b.com"
 
 
+def test_ensure_empty_token_refuses_honestly_never_builds_header():
+    """bug unable-to-open-chrome-local-hermes-agent-call-failed-illegal-header-value-bearer:
+    an unconfigured token must raise the honest ProfileError BEFORE any
+    request — a bare 'Bearer ' header would raise a raw httpx ValueError
+    ('Illegal header value') that escapes every handler and reaches the
+    user as a crashed tool call."""
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={"slug": "alice-x", "status": "active"})
+
+    tokenless = ProfilesConfig(
+        provision_url="http://provision.test/api/profiles/ensure",
+        provision_token="",
+        profiles_dir=Path("/tmp"),
+        gateway_url="http://gateway.test",
+    )
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(ProfileError) as exc:
+        ensure_profile(tokenless, slug="alice-x", oid="o", email="a@b.com", client=client)
+    assert exc.value.code == "profile_provision_unconfigured"
+    assert "provision token" in exc.value.user_message
+    assert calls == []          # nothing was ever sent
+
+
+
 def test_ensure_maps_failures_without_retry():
     for status, code in [(401, "profile_auth_failed"), (403, "profile_disabled"), (422, "invalid_profile_request"), (503, "agent_unavailable")]:
         calls = []
@@ -104,7 +132,7 @@ def test_ensure_maps_failures_without_retry():
 
 def test_error_table_parity_snapshot():
     # T048: both sides must expose the same 16 codes with the same statuses.
-    assert len(PROFILE_ERRORS) == 16
+    assert len(PROFILE_ERRORS) == 17
     assert PROFILE_ERRORS["profile_auth_failed"][0] == 401
     assert PROFILE_ERRORS["profile_disabled"][0] == 403
     assert PROFILE_ERRORS["provisioning_in_progress"][0] == 409

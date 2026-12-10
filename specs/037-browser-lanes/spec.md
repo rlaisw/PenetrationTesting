@@ -143,3 +143,22 @@ The Playwright MCP server runs as a Windows Scheduled Task (the `windows-mcp-ser
 - Multi-browser (Firefox/WebKit) is out of scope v1 — Chromium only (installed this morning).
 - cli-anything (Tier-1/2) is spec 038, NOT this spec — no task-API work here.
 - Adversarial battery A2 (mandatory, 035 SC-007) and A6 (fabrication) apply to these lanes; A3 belongs to the skill loop (already closed).
+
+## Amendment (2026-12-09, bug cannot-do-multi-steps-request): compound launch+search decomposition
+
+> **SUPERSEDED for control-phrased prompts by spec 058 (desktop-browser-control),
+> 2026-12-09**: a prompt naming the user's browser and asking it to ACT VISIBLY on
+> their screen now routes to the desktop browser lane (`hermes_browser_task`), which
+> opens the browser, executes the consented steps on the requesting machine, and reads
+> the result back from the user's own visible page. The compound decomposition below
+> remains authoritative ONLY for prompts that do not carry control phrasing, and the
+> core posture is unchanged everywhere: browsed content stays untrusted and no fleet
+> action originates from a page.
+
+A prompt that BOTH asks to open a named browser AND includes a search/reading intent is
+decomposed, not discarded: `hermes_launch_app` receives only the launch part ("open
+<browser>") so the browser opens on the requesting machine (launch-only, no arguments,
+remote-aware per spec 053), and the search/reading still runs on the server-side browser
+lanes. The answer reports both honestly. The core posture is unchanged: no typing,
+clicking, or automation inside the user's browser window; browsed content stays
+untrusted, and no fleet action originates from a page.

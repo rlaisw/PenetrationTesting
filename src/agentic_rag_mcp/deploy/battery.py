@@ -13,6 +13,7 @@ import re
 import shutil
 import time
 from datetime import UTC
+from urllib.parse import urljoin
 
 import httpx
 
@@ -158,10 +159,22 @@ def scenario_completion_page(dcfg: DeployConfig) -> tuple[bool, str]:
     page = httpx.get(exported["page_url"], timeout=30)
     if page.status_code != 200 or "Download" not in page.text:
         return False, f"page={page.status_code}"
-    m = re.search(r'src="(slides/[^"]+)"', page.text)
+    # bug user-cannot-access-powerpoint-url-in-preview-edit-mode: a stale
+    # container bakes the loopback base into the page's only URL — the ⬇
+    # button href — and every remote browser resolves localhost to itself.
+    # A served page carrying a loopback href is a verify failure, not a
+    # pass (the R1 completion.py fix renders it root-relative).
+    if re.search(r'href="http://localhost:28080/', page.text):
+        return False, "completion page carries a localhost:28080 href (stale sidecar)"
+    # bug powerpoint-slide-cannot-display-in-preview-mode: the slide src must
+    # be root-relative (/decks/<pid>/<stem>/slides/<file>) — a bare
+    # "slides/..." resolves against /decks/<pid>/ when Next strips the page's
+    # trailing slash, dropping the stem segment and 404ing through the /decks
+    # proxy. Require the root-relative form here (a relative src = battery fail).
+    m = re.search(r'src="(/decks/[^"]+/slides/[^"]+)"', page.text)
     if not m:
-        return False, "no slide asset in page"
-    slide = httpx.get(exported["page_url"] + m.group(1), timeout=30)
+        return False, "no root-relative slide asset in page"
+    slide = httpx.get(urljoin(exported["page_url"], m.group(1)), timeout=30)
     dl = httpx.get(exported["url"], timeout=60)
     return (slide.headers.get("content-type", "").startswith("image/svg+xml")
             and dl.content[:2] == b"PK",
@@ -678,6 +691,64 @@ def scenario_hermes_office_task(dcfg: DeployConfig) -> tuple[bool, str]:
     return ok, "hermes-office-task: " + "; ".join(checks)
 
 
+def scenario_browser_control(dcfg: DeployConfig) -> tuple[bool, str]:
+    """Spec 058: a control-phrased browser prompt MUST route to the Hermes
+    branch (the desktop browser lane lives there) and MUST leave its honest
+    audit row — executed, partial, blocked, or error, never silent. The
+    machine state varies (desktop may be locked/consent declined), so this
+    pins the ROUTING and the AUDIT, not desktop success — the honest-
+    envelope discipline the spec's SC-002/SC-005 require."""
+    if not dcfg.api_key:
+        return True, "skipped: no DIFY_API_KEY configured (notice, not failure)"
+
+    branch, answer = None, ""
+    with httpx.stream(
+        "POST", dcfg.console_url.rstrip("/") + "/v1/chat-messages",
+        headers={"Authorization": f"Bearer {dcfg.api_key}"},
+        json={"inputs": {},
+              "query": ("open chrome browser, type 'deploy battery check "
+                        "query' at search-bar, then display the result"),
+              "response_mode": "streaming",
+              "conversation_id": "", "user": "deploy-battery-058-browser"},
+        timeout=600,
+    ) as resp:
+        if resp.status_code != 200:
+            return False, f"chat http{resp.status_code}"
+        for line in resp.iter_lines():
+            if line.startswith("data:"):
+                try:
+                    ev = json.loads(line[5:])
+                except json.JSONDecodeError:
+                    continue
+                if ev.get("event") == "node_finished":
+                    title = (ev.get("data") or {}).get("title")
+                    if title == "Hermes Local Agent":
+                        branch = "hermes"
+                    elif title and title.startswith("Agentic Strategy"):
+                        branch = "general"
+                if ev.get("event") in ("message", "agent_message"):
+                    answer += ev.get("answer") or ""
+    if branch != "hermes":
+        return False, f"browser-control prompt routed to {branch!r}, not the Hermes branch"
+    # the honest audit row: any decision, but never silent (SC-002)
+    import time as _time
+    _time.sleep(2.0)
+    audit_path = pathlib.Path.home() / ".config" / "agentic-rag-mcp" / "hermes-mcp" / "audit.jsonl"
+    try:
+        tail = audit_path.read_text(encoding="utf-8").strip().splitlines()[-40:]
+    except OSError:
+        return False, "audit log unreadable"
+    rows = [json.loads(line) for line in tail]
+    browser_rows = [r for r in rows
+                    if r.get("operation") == "browser-task"
+                    and r.get("ts", "") > "2026-12-09"]
+    if not browser_rows:
+        return False, "no browser-task audit row for the battery turn — silent action"
+    decisions = sorted({r.get("decision") for r in browser_rows})
+    return True, (f"routed to Hermes branch; audit rows present with "
+                  f"decisions {decisions}")
+
+
 def scenario_office_routing(dcfg: DeployConfig) -> tuple[bool, str]:
     """Bug office-routing-flake: Office-edit phrasings (insert-row, add-header,
     add-column) MUST route to the Hermes branch — the classifier regression
@@ -825,6 +896,7 @@ def registry(skip_chat: bool = False) -> list[tuple[str, object]]:
         ("hermes-file-task", scenario_hermes_file_task),
         ("hermes-launch-app", scenario_hermes_launch_app),
         ("hermes-office-task", scenario_hermes_office_task),
+        ("browser-control", scenario_browser_control),
         ("office-routing", scenario_office_routing),
         ("ask-first", scenario_ask_first),
         ("antv-chart", scenario_antv_chart),
