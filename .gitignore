@@ -9,35 +9,5 @@ dist/
 .mypy_cache/
 *.log
 .env*
-.cocoindex_code/target_sqlite.db
-.cocoindex_code/cocoindex.db/
-
-# ppt-master: standalone git clone (kept out of this repo; it has its own .git for pulls)
-ppt-master/
-
-# Docker
-docker-compose.override.yml
-.docker/
-
-# Generated test fixtures (binary; regenerate via repo docs)
-specs/001-agentic-rag-mcp/fixtures/
-!specs/001-agentic-rag-mcp/fixtures/README.md
-
-# Kilo agent session state
-.kilo/
-
-# graphify: ship graph.json/report/html; cache + machine sidecars are regenerable
-graphify-out/cache/
-graphify-out/.graphify_python
-graphify-out/.graphify_root
-graphify-out/.graphify_analysis.json
-graphify-out/20*/
-graphify-out/.graphify_labels.json.sig
-graphify-out/.graphify_labels.pending.json
-graphify-out/.graphify_semantic_marker
-
-# Machine-local MCP launcher (hard-coded local paths; not portable)
-ccc-mcp-wrapper.sh
-
-# uv lockfile (uv run tooling artifact; project installs via pipx)
-uv.lock
+node_modules/
+.DS_Store

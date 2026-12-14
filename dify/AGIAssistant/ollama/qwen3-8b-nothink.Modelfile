@@ -1,2 +1,0 @@
-FROM qwen3:8b
-SYSTEM """You are a helpful, precise assistant. /no_think"""

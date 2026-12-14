@@ -1,32 +1,50 @@
-# AgenticRAG Constitution
+# [PROJECT_NAME] Constitution
+<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
 
 ## Core Principles
 
-### I. Contract Preservation (NON-NEGOTIABLE)
-Client-facing tool contracts — the `ask` response field set and MCP tool schemas — must stay backward-compatible: existing contract tests pass unchanged, new fields are additive, and any breaking change requires a spec amendment documenting the migration. Consumers (Dify chatflows, MCP hosts) must never break on a server upgrade.
+### [PRINCIPLE_1_NAME]
+<!-- Example: I. Library-First -->
+[PRINCIPLE_1_DESCRIPTION]
+<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
 
-### II. Tests-First
-Every non-trivial behavior lands with its runnable check written before the implementation (unit / integration / contract, per `tests/` layout). The full suite must be green before any task is marked complete. Tests are never weakened to pass — fix the code, or fix a fixture that was genuinely dishonest.
+### [PRINCIPLE_2_NAME]
+<!-- Example: II. CLI Interface -->
+[PRINCIPLE_2_DESCRIPTION]
+<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
 
-### III. Minimal Dependencies
-Reuse the ladder before adding anything: stdlib → platform → already-installed dependency → new dependency. Vendored third-party code carries its license header and a re-vendor upgrade path (see `routing/rl_agent_api.py`). New runtime services are a last resort and must degrade gracefully when absent.
+### [PRINCIPLE_3_NAME]
+<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
+[PRINCIPLE_3_DESCRIPTION]
+<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
 
-### IV. Honest Answers (NON-NEGOTIABLE)
-The system never fabricates. No evidence → "no relevant information was found". Budget exhaustion → low-confidence flag. Disabled features → explicit FeatureDisabled errors. Every routing decision carries provenance (`decision_node` | `fallback`) — there is no third value.
+### [PRINCIPLE_4_NAME]
+<!-- Example: IV. Integration Testing -->
+[PRINCIPLE_4_DESCRIPTION]
+<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
 
-### V. Spec-Driven Replacement
-Superseding work retires the old design, it does not deprecate it: old code paths are deleted (no dead code), the spec carries a Supersedes record, and the client contract is preserved field-for-field. Configuration for retired components is removed with them.
+### [PRINCIPLE_5_NAME]
+<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
+[PRINCIPLE_5_DESCRIPTION]
+<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
 
-## Quality Gates
+## [SECTION_2_NAME]
+<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
 
-- 100% of the pytest suite green before commit (currently 1,643 unit/contract tests — count refreshed 2026-12-03 after spec 057 added the fleet-registration contract suite; owner-present integration suites run separately. Frontend vitest is tracked separately: 398 tests green the same day.)
-- One runnable check per non-trivial behavior; deterministic tests (mocks at trust boundaries, no network in CI paths)
-- Performance targets are measured, not assumed; success criteria are hardware-relative when measurement demands it (see SC-001 amendment, spec 002)
+[SECTION_2_CONTENT]
+<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+
+## [SECTION_3_NAME]
+<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+
+[SECTION_3_CONTENT]
+<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
 
 ## Governance
+<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-- This constitution governs all `/speckit.*` commands; violations surface as CRITICAL convergence findings
-- Amendments require documented rationale in the amending spec's Clarifications section
-- Lazy engineering is the house style: shortest working diff, deletion over addition, YAGNI — never at the expense of Principles I and IV
+[GOVERNANCE_RULES]
+<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
 
-**Version**: 1.0.2 | **Ratified**: 2026-10-08 | **Last Amended**: 2026-12-03 (Quality Gates test-count refresh only)
+**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
+<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
