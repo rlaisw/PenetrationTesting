@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pt.local/contracts/hint.schema.json",
+  "title": "Hint",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "hint_id",
+    "phase",
+    "slug",
+    "scope_hash",
+    "target",
+    "source_package",
+    "title",
+    "evidence_ref",
+    "detail",
+    "created_at"
+  ],
+  "properties": {
+    "hint_id": { "type": "string", "format": "uuid" },
+    "phase": { "enum": ["recon", "scan", "sop"] },
+    "slug": { "type": "string", "pattern": "^u-[a-f0-9]{16}$" },
+    "scope_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "target": { "type": "string", "minLength": 1, "maxLength": 253 },
+    "source_package": { "enum": ["strix-recon", "strix-scan", "cybermes"] },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "evidence_ref": { "type": "string", "minLength": 1, "maxLength": 1024 },
+    "detail": { "type": "object", "maxProperties": 100 },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

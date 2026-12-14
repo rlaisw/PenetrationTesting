@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pt.local/contracts/approval.schema.json",
+  "title": "Approval",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "approval_id",
+    "slug",
+    "scope_hash",
+    "action",
+    "approver",
+    "issued_at",
+    "expires_at",
+    "signature"
+  ],
+  "properties": {
+    "approval_id": { "type": "string", "format": "uuid" },
+    "slug": { "type": "string", "pattern": "^u-[a-f0-9]{16}$" },
+    "scope_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "action": { "enum": ["recon", "scan", "verify", "retest"] },
+    "approver": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "issued_at": { "type": "string", "format": "date-time" },
+    "expires_at": { "type": "string", "format": "date-time" },
+    "signature": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:contracts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm -w apps/browser run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:contracts
+      - run: npx playwright install --with-deps chromium
+      - name: Run E2E with the stack
+        run: |
+          env NODE_ENV=development AUTH_MODE=fake DATA_ROOT="$PWD/data" FAKE_ADAPTERS=1 DIFY_MODE=stub npm run dev > /tmp/dev.log 2>&1 &
+          DEV_PID=$!
+          READY=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:3000 >/dev/null 2>&1 \
+              && curl -fsS http://localhost:3001/health >/dev/null 2>&1 \
+              && curl -fsS http://localhost:3002/health >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" != "1" ]; then
+            cat /tmp/dev.log
+            kill "$DEV_PID" || true
+            exit 1
+          fi
+          npx playwright test --reporter=line
+          STATUS=$?
+          kill "$DEV_PID" || true
+          cat /tmp/dev.log
+          exit "$STATUS"

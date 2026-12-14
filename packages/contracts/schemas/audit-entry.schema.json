@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pt.local/contracts/audit-entry.schema.json",
+  "title": "Audit Entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "seq",
+    "prev_hash",
+    "entry_hash",
+    "correlation_id",
+    "timestamp",
+    "slug",
+    "actor",
+    "action",
+    "phase",
+    "input_hash",
+    "decision",
+    "reason"
+  ],
+  "properties": {
+    "seq": { "type": "integer", "minimum": 1 },
+    "prev_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "entry_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "correlation_id": { "type": "string", "format": "uuid" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "slug": {
+      "anyOf": [
+        { "type": "string", "pattern": "^u-[a-f0-9]{16}$" },
+        { "const": "_system" }
+      ]
+    },
+    "actor": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "action": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "phase": {
+      "anyOf": [
+        { "enum": ["recon", "scan", "verify", "sop", "report", "retest"] },
+        { "type": "null" }
+      ]
+    },
+    "input_hash": {
+      "anyOf": [
+        { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        { "type": "null" }
+      ]
+    },
+    "decision": { "enum": ["allow", "deny"] },
+    "reason": { "type": "string", "maxLength": 500 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "decision": { "const": "deny" } } },
+      "then": { "properties": { "reason": { "minLength": 1 } } }
+    }
+  ]
+}

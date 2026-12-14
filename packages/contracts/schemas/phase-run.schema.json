@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pt.local/contracts/phase-run.schema.json",
+  "title": "Phase Run",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "phase_run_id",
+    "slug",
+    "scope_hash",
+    "phase",
+    "status",
+    "started_at",
+    "finished_at",
+    "output_hash",
+    "error"
+  ],
+  "properties": {
+    "phase_run_id": { "type": "string", "format": "uuid" },
+    "slug": { "type": "string", "pattern": "^u-[a-f0-9]{16}$" },
+    "scope_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "phase": { "enum": ["recon", "scan", "verify"] },
+    "status": { "enum": ["running", "completed", "failed"] },
+    "started_at": { "type": "string", "format": "date-time" },
+    "finished_at": {
+      "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }]
+    },
+    "output_hash": {
+      "anyOf": [
+        { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        { "type": "null" }
+      ]
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "message": { "type": "string", "minLength": 1, "maxLength": 500 }
+          }
+        },
+        { "type": "null" }
+      ]
+    }
+  }
+}

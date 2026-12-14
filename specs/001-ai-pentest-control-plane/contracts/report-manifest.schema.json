@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pt.local/contracts/report-manifest.schema.json",
+  "title": "Report Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_id",
+    "kind",
+    "slug",
+    "scope_hash",
+    "phase_run_ids",
+    "published_at",
+    "artifacts",
+    "draft_included"
+  ],
+  "properties": {
+    "report_id": { "type": "string", "format": "uuid" },
+    "kind": { "enum": ["initial", "retest"] },
+    "slug": { "type": "string", "pattern": "^u-[a-f0-9]{16}$" },
+    "scope_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "phase_run_ids": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "type": "string", "format": "uuid" }
+    },
+    "published_at": { "type": "string", "format": "date-time" },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary_md", "report_html"],
+      "properties": {
+        "summary_md": { "$ref": "#/$defs/artifact" },
+        "report_html": { "$ref": "#/$defs/artifact" }
+      }
+    },
+    "draft_included": { "type": "boolean" }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    }
+  }
+}

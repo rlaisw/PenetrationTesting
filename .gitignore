@@ -9,6 +9,7 @@ dist/
 .mypy_cache/
 *.log
 .env*
+!config/.env.example
 node_modules/
 .DS_Store
 # CocoIndex Code (ccc)
@@ -16,3 +17,9 @@ node_modules/
 
 # graphify graph: generated locally, rebuilt with `graphify update .`
 /graphify-out/
+
+# Runtime data and test artifacts
+/data/
+/coverage/
+/test-results/
+/playwright-report/
