@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hermes + Dify — Control Plane — Governance View v2.1</title>
+<style>
+:root{
+  --bg:#ffffff; --panel:#f8fafc; --panel2:#f1f5f9; --line:#d8e0ea;
+  --ink:#1a2433; --dim:#5a6b82; --cyan:#0e7490; --amber:#b45309;
+  --green:#15803d; --red:#b91c1c; --violet:#7c3aed;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;padding:28px}
+.page{max-width:1440px;margin:0 auto}
+header{margin-bottom:18px}
+h1{font-size:24px;font-weight:700;letter-spacing:.3px}
+h1 span{color:var(--cyan)}
+.sub{color:var(--dim);font-size:13px;margin-top:6px}
+.mono{font-family:"Consolas","SF Mono",monospace}
+
+.host{border:1.5px solid var(--line);border-radius:14px;padding:18px;
+  background:linear-gradient(180deg,#fbfdff,#f4f7fb);position:relative;margin-top:26px}
+.host-label{position:absolute;top:-11px;left:18px;background:var(--bg);
+  padding:0 10px;font-size:11.5px;letter-spacing:1.2px;color:var(--cyan);
+  font-weight:700;text-transform:uppercase}
+.host-note{font-size:11.5px;color:var(--dim);margin:-4px 0 14px 2px}
+
+.grid{display:grid;grid-template-columns:1fr 330px;gap:16px}
+.flow{min-width:0}
+.side{display:flex;flex-direction:column;gap:14px}
+
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(15,30,50,.06)}
+.box h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.box ul{list-style:none}
+.box li{font-size:12.5px;color:var(--dim);padding:2.5px 0 2.5px 14px;position:relative}
+.box li::before{content:"•";position:absolute;left:0;color:var(--cyan)}
+.box li b{color:var(--ink);font-weight:600}
+.tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.8px;
+  padding:2px 7px;border-radius:20px;margin-left:6px;vertical-align:1px}
+.tag.ux{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.tag.enf{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.tag.warn{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+
+.row{display:flex;align-items:stretch;gap:0}
+.row .box{flex:1}
+.h-arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:52px;flex:none;color:var(--cyan)}
+.h-arrow .shaft{font-size:20px;line-height:1}
+.num{width:22px;height:22px;border-radius:50%;background:var(--cyan);color:#ffffff;
+  font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-bottom:3px}
+.v-arrow{display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:7px 0;color:var(--cyan)}
+.v-arrow .shaft{font-size:20px;line-height:1}
+.v-arrow .lbl{font-size:11px;color:var(--dim)}
+.v-arrow .num{margin:0}
+
+.c-cyan h2{color:var(--cyan)} .c-amber h2{color:var(--amber)}
+.c-green h2{color:var(--green)} .c-red h2{color:var(--red)} .c-violet h2{color:var(--violet)}
+.c-amber li::before{color:var(--amber)} .c-green li::before{color:var(--green)}
+.c-red li::before{color:var(--red)} .c-violet li::before{color:var(--violet)}
+
+.pkgs{border:1px dashed var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
+.pkgs-title{font-size:11.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--amber);
+  font-weight:700;margin-bottom:10px}
+.pkg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pkg{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+.pkg h3{font-size:13px;margin-bottom:6px;color:var(--ink)}
+.pkg p{font-size:11.5px;color:var(--dim);padding:2px 0}
+.pkg p b{color:var(--ink)}
+.pkg .guard{color:var(--amber)}
+
+.pipeline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 14px}
+.stage{font-family:"Consolas","SF Mono",monospace;font-size:12px;padding:5px 10px;
+  border-radius:6px;border:1px solid var(--line);background:var(--panel);white-space:nowrap}
+.stage.hint{color:var(--amber);border-color:#fcd34d}
+.stage.ver{color:var(--green);border-color:#86efac}
+.stage.rep{color:var(--cyan);border-color:#a5f3fc}
+.p-arrow{color:var(--dim);font-size:14px}
+.p-note{font-size:11px;color:var(--dim);width:100%;margin-top:4px}
+
+.retest{border:1.5px dashed var(--violet);border-radius:10px;padding:12px 16px;
+  background:rgba(180,154,245,.05);display:flex;gap:12px;align-items:flex-start}
+.retest .num{background:var(--violet);flex:none}
+.retest h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--violet);margin-bottom:6px}
+.retest p{font-size:12px;color:var(--dim)}
+.retest p b{color:var(--ink)}
+.retest .mono{color:var(--violet)}
+
+.legend ol{list-style:none;counter-reset:step}
+.legend li{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--dim);padding:4px 0}
+.legend li .num{flex:none;width:20px;height:20px;font-size:11px;margin:0}
+.legend li b{color:var(--ink)}
+
+.order{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{font-size:10.5px;padding:3px 8px;border-radius:5px;background:var(--panel2);
+  border:1px solid var(--line);color:var(--dim)}
+.chip b{color:var(--cyan)}
+
+footer{margin-top:16px;font-size:11px;color:var(--dim);text-align:center;letter-spacing:.4px}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.pkg-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Hermes + Dify — Control Plane — <span>Governance View v2.1</span></h1>
+    <p class="sub">Approval-gated control plane · phases: <b>recon → scan → verify → report</b> (no auto-exploit) · deterministic enforcement outside the LLM · arrow numbers refer to the Runtime Legend</p>
+  </header>
+  <div class="host">
+    <div class="host-label">MCP Execution Layer / WSL Ubuntu Host</div>
+    <p class="host-note">per-slug OS permissions · egress restricted to approved targets · concurrency caps · pilot-grade boundary (production path: per-slug containers)</p>
+    <div class="grid">
+      <div class="flow">
+
+        <div class="row">
+          <div class="box c-cyan">
+            <h2>Browser Client :3000</h2>
+            <ul>
+              <li>scope form (schema-validated)</li>
+              <li>report view shell</li>
+              <li><b>authenticated read-only report API</b> — no static file serving</li>
+              <li>no app install · user interaction</li>
+            </ul>
+          </div>
+          <div class="h-arrow"><div class="num">1</div><div class="shaft">→</div></div>
+          <div class="box c-amber">
+            <h2>Dify Chatflow <span class="tag ux">UX only</span></h2>
+            <ul>
+              <li>intent routing · session state</li>
+              <li>scope validation for UX feedback</li>
+              <li><b>bypassable by design</b> — server re-checks everything</li>
+              <li>loops back for approval + report</li>
+            </ul>
+          </div>
+          <div class="h-arrow"><div class="num">2</div><div class="shaft">→</div></div>
+          <div class="box c-cyan">
+            <h2>Hermes Gateway</h2>
+            <ul>
+              <li>login → <b>server-derived slug</b> (client slugs rejected)</li>
+              <li>one profile per user · multiplexing</li>
+              <li>authz on every route · <b>slug revocation built-in</b></li>
+              <li>routes to approved services only</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="v-arrow"><div class="num">3</div><div class="shaft">↓</div><div class="lbl">deterministic scope check + approval gate (Guardrails module) — before routing</div></div>
+
+        <div class="box c-cyan">
+          <h2>Node.js Orchestrator :3001</h2>
+          <ul>
+            <li>allowlisted services only · every route imports Guardrails + Audit</li>
+            <li><b>phase state machine</b> — <span class="mono">/strix/recon</span> then <span class="mono">/strix/scan</span>; scan targets come from recon manifest, never from the client</li>
+            <li><b>no log, no run</b> — audit write succeeds before execution; audit down → fail closed</li>
+            <li>structural write permissions: hints / verified / drafts enforced per package</li>
+          </ul>
+        </div>
+
+        <div class="v-arrow"><div class="num">4</div><div class="shaft">↓</div><div class="lbl">phased execution: recon → scan — via Orchestrator only, all calls audited</div></div>
+
+        <div class="pkgs">
+          <div class="pkgs-title">Approved Assessment Packages — phases: recon → scan · hint-only until ARTEX verification</div>
+          <div class="pkg-grid">
+            <div class="pkg">
+              <h3>Cybermes</h3>
+              <p><b>Role:</b> SOP / knowledge plugin</p>
+              <p><b>Interface:</b> MCP only</p>
+              <p class="guard"><b>Guardrail:</b> autonomous CLI disabled; writes <span class="mono">hints/sop/</span> only</p>
+            </div>
+            <div class="pkg">
+              <h3>Strix — 2 phases</h3>
+              <p><b>Role:</b> ① recon (assets, ports, services) → ② scan (vuln probes on recon surface only)</p>
+              <p><b>Interface:</b> <span class="mono">/strix/recon</span> · <span class="mono">/strix/scan</span></p>
+              <p class="guard"><b>Guardrail:</b> phase order enforced; writes <span class="mono">hints/recon/</span> / <span class="mono">hints/scan/</span> only; no exploit payloads</p>
+            </div>
+            <div class="pkg">
+              <h3>ARTEX</h3>
+              <p><b>Role:</b> evidence verification</p>
+              <p><b>Interface:</b> Orchestrator only</p>
+              <p class="guard"><b>Guardrail:</b> <b>only writer</b> to <span class="mono">verified/</span></p>
+            </div>
+            <div class="pkg">
+              <h3>Kilo Code (VS Code)</h3>
+              <p><b>Role:</b> remediation draft</p>
+              <p><b>Interface:</b> in VS Code</p>
+              <p class="guard"><b>Guardrail:</b> <span class="mono">drafts/</span> only; never auto-exploit</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="v-arrow"><div class="num">5</div><div class="shaft">↓</div><div class="lbl">verification pipeline → report builder</div></div>
+
+        <div class="pipeline">
+          <span class="stage hint">① recon → hints/recon/</span><span class="p-arrow">→</span>
+          <span class="stage hint">② scan → hints/scan/</span><span class="p-arrow">→</span>
+          <span class="stage ver">ARTEX verify</span><span class="p-arrow">→</span>
+          <span class="stage ver">verified/</span><span class="p-arrow">→</span>
+          <span class="stage rep">Report Builder</span><span class="p-arrow">→</span>
+          <span class="stage rep">reports/ (immutable)</span>
+          <span class="p-note">Phase gate: scan requires completed recon on the same approved scope hash; ARTEX requires completed scan. Report builder may read <span class="mono">verified/</span> + <span class="mono">drafts/</span> only — enforced by permissions. A hint that never passed ARTEX cannot reach the report.</span>
+        </div>
+
+        <div class="v-arrow"><div class="num">6</div><div class="shaft">↓</div><div class="lbl">approved findings only</div></div>
+
+        <div class="box c-green">
+          <h2>Final Report View — Browser :3000 <span class="tag enf">read-only</span></h2>
+          <ul>
+            <li><b>SUMMARY.md + report.html</b> · remediation draft as labeled draft section</li>
+            <li>retest status per finding: <b>Still reproducible / Fixed / Cannot confirm</b></li>
+            <li>served via authenticated per-slug API — no cross-user reads</li>
+          </ul>
+        </div>
+
+        <div class="v-arrow"><div class="num">7</div><div class="shaft">↺</div><div class="lbl">retest loop — back to Orchestrator, fresh approval required</div></div>
+
+        <div class="retest">
+          <div class="num">7</div>
+          <div>
+            <h2>Retest Loop — approval-gated</h2>
+            <p>view report → approve → request retest → Orchestrator verifies <b>fresh approval record</b> (new ID, bound to current scope hash, unexpired) → creates <span class="mono">reports/retest-&lt;UTCtimestamp&gt;-&lt;seq&gt;/</span> → <b>re-runs recon → scan → verify</b> → new report. <b>Original report never overwritten</b> (immutable + hash-checked). Retest without fresh approval → blocked and logged.</p>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="side">
+        <div class="box c-red">
+          <h2>Guardrails + Audit <span class="tag enf">Block 3 · central</span></h2>
+          <ul>
+            <li><b>deterministic scope check</b> — allowlist, exclusions, time window (no LLM)</li>
+            <li><b>approval gate</b> — record bound to scope hash, with expiry</li>
+            <li><b>phase-order gate</b> — recon → scan → verify; same scope hash across phases</li>
+            <li>rate limit + <b>per-slug concurrency cap</b></li>
+            <li><b>append-only hash-chained audit</b> — correlation ID across steps 1–7; denials logged with reason</li>
+            <li>egress restriction to approved targets</li>
+            <li>imported by <b>every route</b> in Gateway + Orchestrator · fail closed</li>
+          </ul>
+        </div>
+
+        <div class="box c-cyan legend">
+          <h2>Runtime Legend</h2>
+          <ol>
+            <li><div class="num">1</div><div><b>Submit scope</b> — correlation ID minted; schema-validated</div></li>
+            <li><div class="num">2</div><div><b>Login → slug + intent</b> — server-derived identity</div></li>
+            <li><div class="num">3</div><div><b>Deterministic check → Orchestrator</b> — bypassing Dify changes nothing</div></li>
+            <li><div class="num">4</div><div><b>Phased execution: recon → scan</b> — order enforced, hints only, audited</div></li>
+            <li><div class="num">5</div><div><b>ARTEX verification → report build</b> — verified findings only</div></li>
+            <li><div class="num">6</div><div><b>View report, approve</b> — read-only, per-slug</div></li>
+            <li><div class="num">7</div><div><b>Request retest</b> — fresh approval, new folder, original immutable</div></li>
+          </ol>
+        </div>
+
+        <div class="box c-violet">
+          <h2>Build Order — approve each block</h2>
+          <div class="order">
+            <span class="chip"><b>0</b> contracts</span>
+            <span class="chip"><b>1</b> browser</span>
+            <span class="chip"><b>2</b> gateway+slug</span>
+            <span class="chip"><b>3</b> guardrails</span>
+            <span class="chip"><b>4</b> orchestrator</span>
+            <span class="chip"><b>5</b> dify</span>
+            <span class="chip"><b>6</b> report</span>
+            <span class="chip"><b>7</b> retest</span>
+            <span class="chip"><b>8</b> 2-user pilot</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>
+    <span>PROJECT_PLAN_v2.1 · one folder = one user = one slug (enforced) · recon → scan → verify → report · no auto-exploit · no log, no run · approvals bound to scope hash</span>
+  </footer>
+</div>
+</body>
+</html>
