@@ -11,3 +11,8 @@ dist/
 .env*
 node_modules/
 .DS_Store
+# CocoIndex Code (ccc)
+/.cocoindex_code/
+
+# graphify graph: generated locally, rebuilt with `graphify update .`
+/graphify-out/
