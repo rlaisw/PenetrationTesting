@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { mintApproval } from '../../apps/gateway/src/approvals/service.js';
-import type { ReportManifest } from '@pt/contracts';
+import type { ReportManifest, VerifiedFinding } from '@pt/contracts';
 import { createApp as gatewayApp } from '../../apps/gateway/src/server.js';
 import { createApp as orchestratorApp } from '../../apps/orchestrator/src/server.js';
 import { FakeRecon, FakeScan, FakeVerify } from '@pt/services';
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ApprovalRepo, verifyReport, verifyWorkspaceAudit, workspaceDir } from '@pt/store';
+import { ApprovalRepo, listAudit, listHints, VerifiedRepo, verifyReport, verifyWorkspaceAudit, workspaceDir } from '@pt/store';
 import { tempRoot, testConfig, validScope } from '../fixtures/harness.js';
 import {
   approvalKey,
@@ -175,7 +175,130 @@ describe('US7 retest approvals', () => {
     const reportsDir = path.join(workspaceDir(root, seeded.scope.slug), 'reports');
     const retestDir = fs.readdirSync(reportsDir).find((name) => name.startsWith('retest-'))!;
     const summary = fs.readFileSync(path.join(reportsDir, retestDir, 'SUMMARY.md'), 'utf8');
-    expect(summary).toContain('Retest status: cannot-confirm');
+    expect(summary).not.toContain('cannot-confirm');
+    const manifest = JSON.parse(fs.readFileSync(path.join(reportsDir, retestDir, 'manifest.json'), 'utf8'));
+    expect(manifest.excluded_unverified).toBe(1);
+    expect(manifest.guidance.available).toBe(false);
+  });
+
+  it('caps retest verification hints and prefers scan results', async () => {
+    const root = tempRoot();
+    const seeded = seedApprovedScope(root);
+    const hash = seeded.scope.scope_hash;
+    const phases: string[] = [];
+    const app = orchestratorApp({
+      config: { ...orchestratorConfig(root), artexMaxHints: 2 },
+      adapters: {
+        recon: new FakeRecon('ok', [makeHint('recon', 'strix-recon', hash)]),
+        scan: new FakeScan('ok', [
+          makeHint('scan', 'strix-scan', hash),
+          { ...makeHint('scan', 'strix-scan', hash), title: 'scan candidate 2' },
+          { ...makeHint('scan', 'strix-scan', hash), title: 'scan candidate 3' }
+        ]),
+        verify: {
+          async verify(ctx: { hints: { phase: string }[] }) {
+            phases.push(...ctx.hints.map((hint) => hint.phase));
+            return { ok: true, value: { outputHash: '0'.repeat(64), findings: [] } };
+          }
+        }
+      }
+    });
+    const post = (route: string, body: object) =>
+      request(app).post(route).set('x-pt-assertion', signedBody(route, body)).send(body);
+    await post('/strix/recon', { scope_hash: hash }).expect(202);
+    await post('/strix/scan', { scope_hash: hash }).expect(202);
+    await post('/artex/verify', { scope_hash: hash }).expect(202);
+    phases.length = 0;
+    const approval = mintApproval({
+      slug: seeded.scope.slug,
+      scopeHash: hash,
+      action: 'retest',
+      approver: 'alice',
+      key: approvalKey,
+      ttlMs: 60 * 60 * 1000
+    });
+    new ApprovalRepo(root).save(seeded.scope.slug, approval as unknown as Record<string, unknown>);
+    await post('/reports/any/retest', { scope_hash: hash }).expect(201);
+    expect(phases).toHaveLength(2);
+    expect(phases.every((phase) => phase === 'scan')).toBe(true);
+    const reportsDir = path.join(workspaceDir(root, seeded.scope.slug), 'reports');
+    const retestDir = fs.readdirSync(reportsDir).find((name) => name.startsWith('retest-'))!;
+    const manifest = JSON.parse(fs.readFileSync(path.join(reportsDir, retestDir, 'manifest.json'), 'utf8'));
+    expect(manifest.excluded_unverified).toBe(3);
+    const actions = listAudit(root, seeded.scope.slug).map((entry) => entry.action);
+    expect(actions).toContain('phase.start:recon');
+    expect(actions).toContain('phase.start:scan');
+    expect(actions).toContain('phase.start:verify');
+  });
+
+  it('marks cannot-confirm when the matching hint falls outside the verify cap', async () => {
+    const root = tempRoot();
+    const seeded = seedApprovedScope(root);
+    const hash = seeded.scope.scope_hash;
+    const prior = { ...makeFinding(hash), title: 'Example issue', target: 'example.test' };
+    new VerifiedRepo(root).save(seeded.scope.slug, prior as unknown as Record<string, unknown>);
+    const app = orchestratorApp({
+      config: { ...orchestratorConfig(root), artexMaxHints: 1 },
+      adapters: {
+        recon: new FakeRecon('ok', [
+          { ...makeHint('recon', 'strix-recon', hash), title: 'Example issue', target: 'example.test' }
+        ]),
+        scan: new FakeScan('ok', [makeHint('scan', 'strix-scan', hash)]),
+        verify: new FakeVerify('ok', [])
+      }
+    });
+    const post = (route: string, body: object) =>
+      request(app).post(route).set('x-pt-assertion', signedBody(route, body)).send(body);
+    await post('/strix/recon', { scope_hash: hash }).expect(202);
+    await post('/strix/scan', { scope_hash: hash }).expect(202);
+    await post('/artex/verify', { scope_hash: hash }).expect(202);
+    const approval = mintApproval({
+      slug: seeded.scope.slug,
+      scopeHash: hash,
+      action: 'retest',
+      approver: 'alice',
+      key: approvalKey,
+      ttlMs: 60 * 60 * 1000
+    });
+    new ApprovalRepo(root).save(seeded.scope.slug, approval as unknown as Record<string, unknown>);
+    await post('/reports/any/retest', { scope_hash: hash }).expect(201);
+    const updated = new VerifiedRepo(root)
+      .list<VerifiedFinding>(seeded.scope.slug)
+      .find((finding) => finding.title === 'Example issue');
+    expect(updated?.retest_status).toBe('cannot-confirm');
+  });
+
+  it('keeps URL-shaped hints after normalizing them to their host', async () => {
+    const root = tempRoot();
+    const seeded = seedApprovedScope(root);
+    const hash = seeded.scope.scope_hash;
+    const urlHint = { ...makeHint('recon', 'strix-recon', hash), target: 'http://example.test:8080/probe' };
+    const app = orchestratorApp({
+      config: orchestratorConfig(root),
+      adapters: {
+        recon: new FakeRecon('ok', [urlHint]),
+        scan: new FakeScan('ok', [makeHint('scan', 'strix-scan', hash)]),
+        verify: new FakeVerify('ok', [makeFinding(hash)])
+      }
+    });
+    const post = (route: string, body: object) =>
+      request(app).post(route).set('x-pt-assertion', signedBody(route, body)).send(body);
+    await post('/strix/recon', { scope_hash: hash }).expect(202);
+    await post('/strix/scan', { scope_hash: hash }).expect(202);
+    await post('/artex/verify', { scope_hash: hash }).expect(202);
+    const approval = mintApproval({
+      slug: seeded.scope.slug,
+      scopeHash: hash,
+      action: 'retest',
+      approver: 'alice',
+      key: approvalKey,
+      ttlMs: 60 * 60 * 1000
+    });
+    new ApprovalRepo(root).save(seeded.scope.slug, approval as unknown as Record<string, unknown>);
+    await post('/reports/any/retest', { scope_hash: hash }).expect(201);
+    const reconHints = listHints(root, seeded.scope.slug, 'recon');
+    expect(reconHints.map((hint) => hint.target)).toContain('example.test');
+    expect(reconHints.some((hint) => hint.target.includes('://'))).toBe(false);
   });
 
   it('reruns the phases into a retest report without touching the original', async () => {

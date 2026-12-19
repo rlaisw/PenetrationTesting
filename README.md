@@ -23,7 +23,7 @@ npm run dev
 npm run test
 ```
 
-See `BUILD.md`, `docs/runbook.md`, and the spec set in
+See `BUILD.md`, `docs/install/`, `docs/runbook.md`, and the spec sets in
 `specs/001-ai-pentest-control-plane/`.
 
 ## Status

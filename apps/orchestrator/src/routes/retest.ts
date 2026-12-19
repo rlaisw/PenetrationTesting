@@ -10,11 +10,12 @@ import {
   type Scope,
   type VerifiedFinding
 } from '@pt/contracts';
-import { approvalGate, acquireRun, releaseRun, targetAllowed } from '@pt/guardrails';
+import { approvalGate, acquireRun, hintHost, releaseRun, targetAllowed } from '@pt/guardrails';
 import {
   appendAudit,
   ApprovalRepo,
   artifactHashes,
+  listCandidates,
   listHints,
   PhaseRepo,
   publishReportAt,
@@ -23,11 +24,14 @@ import {
   ScopeRepo,
   VerifiedRepo,
   workspaceDir,
-  writeHint
+  writeHint,
+  listAudit
 } from '@pt/store';
 import type { OrchestratorConfig } from '../config.js';
-import type { ReconAdapter, ScanAdapter, VerifyAdapter } from '@pt/services';
+import { mergeCandidates, type ReconAdapter, type ScanAdapter, type VerifyAdapter } from '@pt/services';
 import { completeRun, failRun, newRun } from '../phases/state.js';
+import { auditOrFail } from '../phases/audit.js';
+import { reportView } from '../phases/report-view.js';
 import { withEgress } from '../runtime/egress.js';
 
 export function retestRouter(opts: {
@@ -91,6 +95,17 @@ export function retestRouter(opts: {
 
       const reconRun = newRun(slug, scopeHash, 'recon');
       phaseRepo.save(slug, reconRun as unknown as Record<string, unknown>);
+      auditOrFail(opts.config.dataRoot, slug, {
+        correlation_id: req.correlationId ?? newId(),
+        timestamp: new Date().toISOString(),
+        slug,
+        actor: req.actor ?? 'system',
+        action: 'phase.start:recon',
+        phase: 'recon',
+        input_hash: null,
+        decision: 'allow',
+        reason: ''
+      });
       const reconResult = await withEgress(opts.config, scope.targets, () =>
         recon.recon({
           slug,
@@ -108,13 +123,25 @@ export function retestRouter(opts: {
       const reconDone = completeRun(reconRun, reconResult.value.outputHash);
       phaseRepo.save(slug, reconDone as unknown as Record<string, unknown>);
       for (const hint of reconResult.value.hints as Hint[]) {
-        if (targetAllowed(scope, hint.target)) {
-          writeHint(opts.config.dataRoot, { ...hint, slug, scope_hash: scopeHash, phase: 'recon' });
+        const target = hintHost(hint.target);
+        if (targetAllowed(scope, target)) {
+          writeHint(opts.config.dataRoot, { ...hint, target, slug, scope_hash: scopeHash, phase: 'recon' });
         }
       }
 
       const scanRun = newRun(slug, scopeHash, 'scan');
       phaseRepo.save(slug, scanRun as unknown as Record<string, unknown>);
+      auditOrFail(opts.config.dataRoot, slug, {
+        correlation_id: req.correlationId ?? newId(),
+        timestamp: new Date().toISOString(),
+        slug,
+        actor: req.actor ?? 'system',
+        action: 'phase.start:scan',
+        phase: 'scan',
+        input_hash: null,
+        decision: 'allow',
+        reason: ''
+      });
       const scanResult = await withEgress(opts.config, scope.targets, () =>
         scan.scan({
           slug,
@@ -132,18 +159,34 @@ export function retestRouter(opts: {
       const scanDone = completeRun(scanRun, scanResult.value.outputHash);
       phaseRepo.save(slug, scanDone as unknown as Record<string, unknown>);
       for (const hint of scanResult.value.hints as Hint[]) {
-        if (targetAllowed(scope, hint.target)) {
-          writeHint(opts.config.dataRoot, { ...hint, slug, scope_hash: scopeHash, phase: 'scan' });
+        const target = hintHost(hint.target);
+        if (targetAllowed(scope, target)) {
+          writeHint(opts.config.dataRoot, { ...hint, target, slug, scope_hash: scopeHash, phase: 'scan' });
         }
       }
 
-      const hints = [
+      const orderedHints = [
+        ...mergeCandidates(listCandidates(opts.config.dataRoot, slug)).merged,
         ...listHints(opts.config.dataRoot, slug, 'recon'),
-        ...listHints(opts.config.dataRoot, slug, 'scan'),
         ...listHints(opts.config.dataRoot, slug, 'sop')
       ];
+      const hints =
+        opts.config.artexMaxHints > 0
+          ? orderedHints.slice(0, opts.config.artexMaxHints)
+          : orderedHints;
       const verifyRun = newRun(slug, scopeHash, 'verify');
       phaseRepo.save(slug, verifyRun as unknown as Record<string, unknown>);
+      auditOrFail(opts.config.dataRoot, slug, {
+        correlation_id: req.correlationId ?? newId(),
+        timestamp: new Date().toISOString(),
+        slug,
+        actor: req.actor ?? 'system',
+        action: 'phase.start:verify',
+        phase: 'verify',
+        input_hash: null,
+        decision: 'allow',
+        reason: ''
+      });
       const verifyResult = await verify.verify({
         slug,
         scopeHash,
@@ -161,18 +204,19 @@ export function retestRouter(opts: {
 
       const verifiedRepo = new VerifiedRepo(opts.config.dataRoot);
       const prior = verifiedRepo.list<VerifiedFinding>(slug);
-      const newFindings = (verifyResult.value.findings as VerifiedFinding[]).filter((finding) =>
-        targetAllowed(scope, finding.target)
-      );
+      const newFindings = (verifyResult.value.findings as VerifiedFinding[])
+        .map((finding) => ({ ...finding, target: hintHost(finding.target) }))
+        .filter((finding) => targetAllowed(scope, finding.target));
       for (const existing of prior) {
+        const existingTarget = hintHost(existing.target);
         const reproduced = newFindings.some(
           (finding) =>
             finding.title === existing.title &&
-            finding.target === existing.target &&
+            finding.target === existingTarget &&
             finding.endpoint === existing.endpoint
         );
-        const hinted = hints.some(
-          (hint) => hint.target === existing.target && hint.title === existing.title
+        const hinted = orderedHints.some(
+          (hint) => hint.target === existingTarget && hint.title === existing.title
         );
         verifiedRepo.save(slug, {
           ...existing,
@@ -188,7 +232,21 @@ export function retestRouter(opts: {
         } as unknown as Record<string, unknown>);
       }
 
-      const findings = verifiedRepo.list<VerifiedFinding>(slug);
+      const statusesFile = path.join(
+        workspaceDir(opts.config.dataRoot, slug),
+        'phases',
+        `${verifyDone.phase_run_id}.scanners.json`
+      );
+      const fallbackStatuses = fs.existsSync(statusesFile)
+        ? (JSON.parse(fs.readFileSync(statusesFile, 'utf8')) as Record<string, 'ran' | 'failed' | 'disabled'>)
+        : {};
+      const view = reportView(
+        verifiedRepo.list<VerifiedFinding>(slug),
+        listCandidates(opts.config.dataRoot, slug),
+        listAudit(opts.config.dataRoot, slug),
+        fallbackStatuses
+      );
+      const { findings, excluded, guidanceAvailable } = view;
       const draftsDir = path.join(workspaceDir(opts.config.dataRoot, slug), 'drafts');
       const draft = fs.existsSync(draftsDir)
         ? fs
@@ -197,8 +255,8 @@ export function retestRouter(opts: {
             .map((file) => fs.readFileSync(path.join(draftsDir, file), 'utf8'))
             .join('\n\n')
         : null;
-      const summary = renderSummary(findings, draft);
-      const html = renderHtml(findings, draft);
+      const summary = renderSummary(findings, draft, { excluded, guidanceAvailable, scanners: view.scanners });
+      const html = renderHtml(findings, draft, { excluded, guidanceAvailable, scanners: view.scanners });
       const reportsDir = path.join(workspaceDir(opts.config.dataRoot, slug), 'reports');
       const retests = fs.existsSync(reportsDir)
         ? fs.readdirSync(reportsDir).filter((name) => name.startsWith('retest-')).length
@@ -212,9 +270,12 @@ export function retestRouter(opts: {
         phase_run_ids: [reconDone.phase_run_id, scanDone.phase_run_id, verifyDone.phase_run_id],
         published_at: new Date().toISOString(),
         artifacts: artifactHashes(summary, html),
-        draft_included: Boolean(draft)
+        draft_included: Boolean(draft),
+        excluded_unverified: excluded,
+        guidance: { available: guidanceAvailable },
+        scanners: view.scanners
       };
-      appendAudit(opts.config.dataRoot, slug, {
+      auditOrFail(opts.config.dataRoot, slug, {
         correlation_id: req.correlationId ?? newId(),
         timestamp: new Date().toISOString(),
         slug,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Scope } from '@pt/contracts';
-import { checkTargets, normalizeTarget, targetAllowed } from '@pt/guardrails';
+import { checkTargets, hintHost, normalizeTarget, targetAllowed } from '@pt/guardrails';
 import { validScope } from '../../fixtures/harness.js';
 
 const scope = {
@@ -37,5 +37,18 @@ describe('scope guardrails', () => {
   it('rejects a run with no targets or a bad target', () => {
     expect(checkTargets(scope, [])).toEqual({ allow: false, reason: 'scope_empty' });
     expect(checkTargets(scope, ['bad target'])).toEqual({ allow: false, reason: 'invalid_target' });
+  });
+});
+
+describe('hint host normalization', () => {
+  it('reduces scanner URLs and host:port hints to their host', () => {
+    expect(hintHost('http://172.27.0.11/')).toBe('172.27.0.11');
+    expect(hintHost('https://Example.TEST:8443/x')).toBe('example.test');
+    expect(hintHost('172.27.0.11:80')).toBe('172.27.0.11');
+  });
+
+  it('keeps wildcard and CIDR forms unchanged', () => {
+    expect(hintHost('*.example.test')).toBe('*.example.test');
+    expect(hintHost('10.0.0.0/24')).toBe('10.0.0.0/24');
   });
 });

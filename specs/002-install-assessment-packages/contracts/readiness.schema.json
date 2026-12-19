@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pt.local/contracts/readiness.schema.json",
+  "title": "Readiness Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report_id", "generated_at", "verdict", "checks"],
+  "properties": {
+    "report_id": { "type": "string", "format": "uuid" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "verdict": { "enum": ["ready", "blocked"] },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/check" }
+    },
+    "blocking_reasons": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 300 }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "verdict": { "const": "blocked" } } },
+      "then": { "required": ["blocking_reasons"] }
+    }
+  ],
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["component", "check", "status", "detail"],
+      "properties": {
+        "component": {
+          "enum": ["cybermes", "strix", "artex", "egress", "identity", "storage"]
+        },
+        "check": {
+          "enum": [
+            "version",
+            "reachability",
+            "transport",
+            "tool-allowlist",
+            "lane",
+            "token",
+            "llm-key",
+            "loopback",
+            "ruleset"
+          ]
+        },
+        "status": { "enum": ["pass", "fail", "skip"] },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    }
+  }
+}

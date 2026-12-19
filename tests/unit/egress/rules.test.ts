@@ -11,6 +11,14 @@ describe('egress rules', () => {
     expect(plan.cleanup.length).toBeGreaterThan(0);
   });
 
+  it('allows the configured LLM host set', () => {
+    const plan = buildEgressPlan({
+      allowedIps: ['203.0.113.10'],
+      allowedLlmIps: ['198.51.100.20']
+    });
+    expect(plan.apply.join('\n')).toContain('198.51.100.20');
+  });
+
   it('rejects invalid or empty lists', () => {
     expect(() => buildEgressPlan({ allowedIps: [] })).toThrow();
     expect(() => buildEgressPlan({ allowedIps: ['*.example.test'] })).toThrow();

@@ -1,0 +1,10 @@
+{
+  "targets": ["lab-target"],
+  "exclusions": [],
+  "assessment_types": ["web"],
+  "allowed_phases": ["recon", "scan"],
+  "window": {
+    "start": "2026-12-15T00:00:00Z",
+    "end": "2026-12-16T00:00:00Z"
+  }
+}

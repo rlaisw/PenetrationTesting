@@ -36,9 +36,12 @@ export async function withEgress<T>(
 ): Promise<T> {
   if (config.egressMode === 'off') return run();
   const ips = await resolveTargetIps(targets);
+  const llmIps = config.llmHost
+    ? (await dns.lookup(config.llmHost, { all: true, family: 4 }).catch(() => [])).map((entry) => entry.address)
+    : [];
   let cleanup: () => void;
   try {
-    cleanup = applyEgress(ips);
+    cleanup = applyEgress(ips, llmIps);
   } catch {
     throw new AppError(503, 'assessment_failed', 'Unable to apply egress restrictions');
   }

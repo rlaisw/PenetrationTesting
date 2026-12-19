@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
 import express from 'express';
 import { correlationMiddleware, errorHandler, notFound, securityHeaders } from '@pt/contracts';
 import {
@@ -11,9 +12,12 @@ import {
   type ScanAdapter,
   type VerifyAdapter,
   type SopAdapter,
-  McpCybermes
+  McpCybermes,
+  CliStrix,
+  ArtexClient
 } from '@pt/services';
-import { loadConfig, type OrchestratorConfig } from './config.js';
+import { loadConfig, roleStatus, type OrchestratorConfig } from './config.js';
+import { loadManifest, packagePreflight, requireReady, resolveSecretRefs } from '@pt/install';
 import { requireAssertion } from './http/assertion.js';
 import { strixRouter } from './routes/strix.js';
 import { verifyRouter } from './routes/verify.js';
@@ -24,6 +28,7 @@ import { retestRouter } from './routes/retest.js';
 export type Adapters = {
   recon?: ReconAdapter;
   scan?: ScanAdapter;
+  artexScan?: ScanAdapter;
   verify?: VerifyAdapter;
   sop?: SopAdapter;
 };
@@ -41,12 +46,43 @@ export function defaultAdapters(config: OrchestratorConfig): Adapters {
       }
     };
   }
-  if (!config.strixUrl) return {};
-  const strix = new HttpStrix(config.strixUrl);
+  const cli = config.strixCommand
+    ? new CliStrix({
+        command: config.strixCommand,
+        cwd: process.env.STRIX_CWD ?? process.cwd(),
+        llm: config.strixLlm,
+        apiKey: config.strixApiKey,
+        instruction: config.strixInstruction,
+        scanMode: config.strixScanMode,
+        maxTurns: config.strixMaxTurns,
+        timeoutMs: config.runTimeoutMs
+      })
+    : null;
+  const http = !cli && config.strixUrl ? new HttpStrix(config.strixUrl) : null;
+  const strix = cli ?? http;
   return {
-    recon: strix,
-    scan: strix,
-    verify: config.artexUrl ? new HttpArtex(config.artexUrl) : undefined,
+    recon: strix ?? undefined,
+    scan: strix ?? undefined,
+    artexScan:
+      config.artexScanEnabled && config.artexUrl && config.artexToken
+        ? new ArtexClient({
+            baseUrl: config.artexUrl,
+            token: config.artexToken,
+            timeoutMs: config.runTimeoutMs,
+            proxyNetwork: config.egressBridge
+          })
+        : undefined,
+    verify:
+      config.artexUrl && config.artexToken
+        ? new ArtexClient({
+            baseUrl: config.artexUrl,
+            token: config.artexToken,
+            timeoutMs: config.runTimeoutMs,
+            proxyNetwork: config.egressBridge
+          })
+        : config.artexUrl
+          ? new HttpArtex(config.artexUrl)
+          : undefined,
     sop: config.cybermesCommand
       ? new McpCybermes(config.cybermesCommand.split(/\s+/)[0], config.cybermesCommand.split(/\s+/).slice(1))
       : undefined
@@ -76,8 +112,32 @@ export function createApp(deps?: { config?: OrchestratorConfig; adapters?: Adapt
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const config = loadConfig();
+  if (process.env.LIVE_PACKAGES === '1') {
+    const readinessPath = process.env.READINESS_FILE ?? 'install/readiness.json';
+    const manifestPath = process.env.MANIFEST_FILE ?? 'install/manifest.json';
+    if (!fs.existsSync(readinessPath)) throw new Error(`live mode blocked: not_ready (${readinessPath} missing)`);
+    requireReady(JSON.parse(fs.readFileSync(readinessPath, 'utf8')));
+    for (const role of roleStatus(config).filter((entry) => entry.mandatory && !entry.enabled)) {
+      throw new Error(`live mode blocked: not_ready (mandatory role ${role.name} not configured)`);
+    }
+    if (!config.strixCommand && !config.strixUrl) {
+      throw new Error('live mode blocked: not_ready (strix recon/scan role not configured)');
+    }
+    const manifest = loadManifest(manifestPath);
+    resolveSecretRefs(manifest);
+    const errors = packagePreflight({
+      nodeEnv: process.env.NODE_ENV ?? 'development',
+      authMode: process.env.AUTH_MODE ?? 'fake',
+      livePackages: true,
+      secretNames: manifest.components.flatMap((component) => component.secret_refs),
+      env: process.env
+    });
+    if (errors.length) throw new Error(`live mode preflight failed: ${errors.join('; ')}`);
+  }
   const port = Number(process.env.ORCHESTRATOR_PORT ?? 3001);
-  createApp({ config }).listen(port, () => {
+  const server = createApp({ config }).listen(port, () => {
     console.log(`orchestrator listening on http://localhost:${port}`);
   });
+  server.requestTimeout = 0;
+  server.headersTimeout = 65_000;
 }

@@ -55,3 +55,21 @@ jobs:
           kill "$DEV_PID" || true
           cat /tmp/dev.log
           exit "$STATUS"
+
+  live-packages:
+    if: ${{ vars.LIVE_PACKAGES == '1' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run install:readiness
+        env:
+          CYBERMES_MCP_COMMAND: ${{ secrets.CYBERMES_MCP_COMMAND }}
+          STRIX_COMMAND: ${{ secrets.STRIX_COMMAND }}
+          ARTEX_URL: http://127.0.0.1:8787
+          ARTEX_TOKEN: ${{ secrets.ARTEX_TOKEN }}
+          EGRESS_MODE: ${{ vars.EGRESS_MODE }}

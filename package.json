@@ -21,7 +21,9 @@
     "test:negative": "playwright test tests/e2e/security",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.base.json",
-    "verify:audit": "tsx scripts/verify-audit.ts"
+    "verify:audit": "tsx scripts/verify-audit.ts",
+    "install:readiness": "tsx packages/install/src/cli.ts install/manifest.json install/readiness.json",
+    "install:verify": "npm run install:readiness && bash scripts/install/verify-loopback.sh"
   },
   "dependencies": {
     "ajv": "^8.17.1",

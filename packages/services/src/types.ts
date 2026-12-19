@@ -11,7 +11,19 @@ export type CallContext = {
 export type Ok<T> = { ok: true; value: T };
 export type Err = {
   ok: false;
-  code: 'timeout' | 'upstream_failed' | 'invalid_output' | 'out_of_scope' | 'write_denied' | 'cancelled';
+  code:
+    | 'timeout'
+    | 'upstream_failed'
+    | 'invalid_output'
+    | 'out_of_scope'
+    | 'write_denied'
+    | 'cancelled'
+    | 'auth_failed'
+    | 'transport_error'
+    | 'bad_response'
+    | 'not_ready'
+    | 'tool_not_allowed'
+    | 'guidance_unavailable';
   message: string;
 };
 export type Result<T> = Ok<T> | Err;

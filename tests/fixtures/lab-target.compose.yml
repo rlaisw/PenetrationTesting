@@ -1,0 +1,44 @@
+services:
+  dvwa:
+    image: vulnerables/web-dvwa
+    container_name: dvwa
+    ports:
+      - "127.0.0.1:34280:80"
+    networks:
+      pt-assess:
+        ipv4_address: 172.27.0.11
+    restart: unless-stopped
+
+  juice-shop:
+    image: bkimminich/juice-shop
+    container_name: juice-shop
+    ports:
+      - "127.0.0.1:33005:3000"
+    networks:
+      pt-assess:
+        ipv4_address: 172.27.0.12
+    restart: unless-stopped
+
+  bwapp:
+    image: raesene/bwapp
+    container_name: bwapp
+    ports:
+      - "127.0.0.1:38082:80"
+    networks:
+      pt-assess:
+        ipv4_address: 172.27.0.13
+    restart: unless-stopped
+
+  mutillidae:
+    image: citizenstig/nowasp
+    container_name: mutillidae
+    ports:
+      - "127.0.0.1:34082:80"
+    networks:
+      pt-assess:
+        ipv4_address: 172.27.0.14
+    restart: unless-stopped
+
+networks:
+  pt-assess:
+    external: true

@@ -5,6 +5,10 @@ import StatusBanner from '../components/StatusBanner';
 
 type Report = { report_id: string; kind: string; published_at: string };
 
+function hkt(iso: string): string {
+  return new Date(iso).toLocaleString('en-HK', { timeZone: 'Asia/Hong_Kong', hour12: false });
+}
+
 export default function Report() {
   const [reports, setReports] = useState<Report[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -55,7 +59,7 @@ export default function Report() {
         {reports.map((report) => (
           <li key={report.report_id}>
             <button onClick={() => open(report.report_id)}>
-              {report.kind} — {report.published_at}
+              {report.kind} — {hkt(report.published_at)}
             </button>
           </li>
         ))}

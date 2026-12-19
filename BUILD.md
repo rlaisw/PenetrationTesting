@@ -56,7 +56,10 @@ npm run verify:audit -- data/<slug>/audit/audit.jsonl
 
 ## Adapters
 
-Set `STRIX_URL` and `ARTEX_URL` for live adapters; tests inject fakes. Assessment
+Set `STRIX_URL` and `ARTEX_URL` for live adapters; tests inject fakes. Roles
+(feature 003): ARTEX verification is mandatory for reports, Cybermes SOP is
+advisory, and live mode also requires `STRIX_COMMAND`/`STRIX_URL`. Reports carry
+`excluded_unverified` and `guidance.available`; only ARTEX-verified findings are listed. Assessment
 containers should be launched with only their write lane mounted; see
 `contracts/package-interface.md`. Egress rules come from `buildEgressPlan` and are
 applied per run when `EGRESS_MODE=nft` (needs root and IP/CIDR targets; wildcard
@@ -86,3 +89,23 @@ All 95 tasks in `specs/001-ai-pentest-control-plane/tasks.md` are complete:
 unit/contract/integration/perf tests (70) and Playwright E2E (19) pass, lint and
 typecheck are clean, and the quickstart flow was executed end-to-end with a
 verified audit chain. Pilot limitations above still apply.
+
+## Live assessment packages (feature 002)
+
+Install the pinned real packages with `scripts/install/install-{cybermes,strix,artex}.sh`,
+then `npm run install:readiness`. Live mode (`LIVE_PACKAGES=1`) refuses to start
+unless `install/readiness.json` is `ready` and package preflight passes. See
+`docs/install/` for identity, Dify, licenses, and rollback.
+
+- Cybermes: Go MCP stdio child, offline knowledge tools.
+- Strix: headless CLI (`strix -n`) with its own Docker sandbox.
+- ARTEX: pinned GHCR compose, loopback `:8787/:8788`, turbo OFF.
+
+## Exploitation mode (Strix)
+
+The default Strix policy now uses `--scan-mode deep` and no non-destructive
+instruction, so Strix may perform exploit validation. This is only for targets
+with explicit written authorization; scope, approvals, egress, and audit still
+apply. Set `STRIX_SCAN_MODE=quick|standard|deep`, `STRIX_MAX_TURNS`, or a new
+`STRIX_INSTRUCTION` to narrow it. Never enable this against production or
+third-party assets without authorization.

@@ -1,0 +1,68 @@
+{
+  "manifest_id": "11111111-1111-4111-8111-111111111111",
+  "created_at": "2026-12-15T00:00:00Z",
+  "operator": "operator",
+  "status": "approved",
+  "components": [
+    {
+      "name": "cybermes",
+      "source": "https://github.com/Zyrexnn/Cybermes",
+      "revision": "657b5b2",
+      "version": "3.5.1",
+      "checksum": null,
+      "image_digest": null,
+      "license": "Apache-2.0",
+      "transports": [
+        "mcp-stdio"
+      ],
+      "ports": [],
+      "lanes": [
+        "hints/sop"
+      ],
+      "secret_refs": []
+    },
+    {
+      "name": "strix",
+      "source": "https://github.com/usestrix/strix",
+      "revision": "394a652",
+      "version": "1.8.1",
+      "checksum": null,
+      "image_digest": null,
+      "license": "Apache-2.0",
+      "transports": [
+        "cli"
+      ],
+      "ports": [],
+      "lanes": [
+        "hints/recon",
+        "hints/scan"
+      ],
+      "secret_refs": [
+        "STRIX_LLM",
+        "LLM_API_KEY"
+      ]
+    },
+    {
+      "name": "artex",
+      "source": "https://ghcr.io/baarai/artex",
+      "revision": "62841c2",
+      "version": "0.7.1",
+      "checksum": null,
+      "image_digest": "sha256:c6a1716a2032200a4606be4ffe6e7940a58777f86bf55ab0e155ae9a2e747928",
+      "license": "AGPL-3.0",
+      "transports": [
+        "rest"
+      ],
+      "ports": [
+        "127.0.0.1:8787",
+        "127.0.0.1:8788"
+      ],
+      "lanes": [
+        "verified"
+      ],
+      "secret_refs": [
+        "ARTEX_TOKEN"
+      ]
+    }
+  ]
+}

@@ -17,15 +17,79 @@
     "created_at"
   ],
   "properties": {
-    "hint_id": { "type": "string", "format": "uuid" },
-    "phase": { "enum": ["recon", "scan", "sop"] },
-    "slug": { "type": "string", "pattern": "^u-[a-f0-9]{16}$" },
-    "scope_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-    "target": { "type": "string", "minLength": 1, "maxLength": 253 },
-    "source_package": { "enum": ["strix-recon", "strix-scan", "cybermes"] },
-    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-    "evidence_ref": { "type": "string", "minLength": 1, "maxLength": 1024 },
-    "detail": { "type": "object", "maxProperties": 100 },
-    "created_at": { "type": "string", "format": "date-time" }
+    "hint_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "phase": {
+      "enum": [
+        "recon",
+        "scan",
+        "sop"
+      ]
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^u-[a-f0-9]{16}$"
+    },
+    "scope_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253
+    },
+    "source_package": {
+      "enum": [
+        "strix-recon",
+        "strix-scan",
+        "cybermes",
+        "artex-scan"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "evidence_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "detail": {
+      "type": "object",
+      "maxProperties": 100
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "lane": {
+      "enum": [
+        "recon",
+        "scan",
+        "scan-artex",
+        "sop"
+      ]
+    },
+    "endpoint": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "weakness_class": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "sources": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    }
   }
 }

@@ -18,6 +18,7 @@ npm run typecheck
 npm run test          # unit + contract + integration + perf
 npm run test:e2e      # Playwright (apps must be running)
 npm run verify:audit -- <audit.jsonl>
+npm run install:readiness # live packages (feature 002)
 ```
 
 ## Layout

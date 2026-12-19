@@ -15,35 +15,148 @@
     "draft_included"
   ],
   "properties": {
-    "report_id": { "type": "string", "format": "uuid" },
-    "kind": { "enum": ["initial", "retest"] },
-    "slug": { "type": "string", "pattern": "^u-[a-f0-9]{16}$" },
-    "scope_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "report_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "enum": [
+        "initial",
+        "retest"
+      ]
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^u-[a-f0-9]{16}$"
+    },
+    "scope_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
     "phase_run_ids": {
       "type": "array",
       "minItems": 2,
-      "items": { "type": "string", "format": "uuid" }
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
     },
-    "published_at": { "type": "string", "format": "date-time" },
+    "published_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "artifacts": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["summary_md", "report_html"],
+      "required": [
+        "summary_md",
+        "report_html"
+      ],
       "properties": {
-        "summary_md": { "$ref": "#/$defs/artifact" },
-        "report_html": { "$ref": "#/$defs/artifact" }
+        "summary_md": {
+          "$ref": "#/$defs/artifact"
+        },
+        "report_html": {
+          "$ref": "#/$defs/artifact"
+        }
       }
     },
-    "draft_included": { "type": "boolean" }
+    "draft_included": {
+      "type": "boolean"
+    },
+    "excluded_unverified": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "guidance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        }
+      }
+    },
+    "scanners": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "strix": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "candidates",
+            "confirmed"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ran",
+                "failed",
+                "disabled"
+              ]
+            },
+            "candidates": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "confirmed": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "artex": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "candidates",
+            "confirmed"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ran",
+                "failed",
+                "disabled"
+              ]
+            },
+            "candidates": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "confirmed": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
   },
   "$defs": {
     "artifact": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "sha256"],
+      "required": [
+        "path",
+        "sha256"
+      ],
       "properties": {
-        "path": { "type": "string", "minLength": 1, "maxLength": 512 },
-        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
       }
     }
   }

@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { AppError, newId, type PhaseRun, type ReportManifest, type VerifiedFinding } from '@pt/contracts';
-import { appendAudit, PhaseRepo, publishReport, VerifiedRepo, workspaceDir } from '@pt/store';
+import { listAudit, listCandidates, PhaseRepo, publishReport, VerifiedRepo, workspaceDir } from '@pt/store';
 import { renderHtml, renderSummary, artifactHashes } from '@pt/store';
 import type { OrchestratorConfig } from '../config.js';
 import { latestCompleted } from '../phases/state.js';
 import { gates } from '../phases/gates.js';
+import { reportView } from '../phases/report-view.js';
+import { auditOrFail } from '../phases/audit.js';
 
 export function reportRouter(config: OrchestratorConfig): Router {
   const router = Router();
@@ -23,7 +25,13 @@ export function reportRouter(config: OrchestratorConfig): Router {
       if (!recon || !scan || !verify) {
         throw new AppError(409, 'phase_conflict', 'recon, scan and verify must complete first');
       }
-      const findings = new VerifiedRepo(config.dataRoot).list<VerifiedFinding>(slug);
+      const statusesFile = path.join(workspaceDir(config.dataRoot, slug), 'phases', `${scan.phase_run_id}.scanners.json`);
+      const statuses = fs.existsSync(statusesFile)
+        ? (JSON.parse(fs.readFileSync(statusesFile, 'utf8')) as { strix?: 'ran' | 'failed' | 'disabled'; artex?: 'ran' | 'failed' | 'disabled' })
+        : {};
+      const allFindings = new VerifiedRepo(config.dataRoot).list<VerifiedFinding>(slug);
+      const view = reportView(allFindings, listCandidates(config.dataRoot, slug), listAudit(config.dataRoot, slug), statuses);
+      const { findings, excluded, guidanceAvailable } = view;
       const draftsDir = path.join(workspaceDir(config.dataRoot, slug), 'drafts');
       const draft = fs.existsSync(draftsDir)
         ? fs
@@ -32,8 +40,8 @@ export function reportRouter(config: OrchestratorConfig): Router {
             .map((file) => fs.readFileSync(path.join(draftsDir, file), 'utf8'))
             .join('\n\n')
         : null;
-      const summary = renderSummary(findings, draft);
-      const html = renderHtml(findings, draft);
+      const summary = renderSummary(findings, draft, { excluded, guidanceAvailable, scanners: view.scanners });
+      const html = renderHtml(findings, draft, { excluded, guidanceAvailable, scanners: view.scanners });
       const manifest: ReportManifest = {
         report_id: newId(),
         kind: 'initial',
@@ -42,9 +50,12 @@ export function reportRouter(config: OrchestratorConfig): Router {
         phase_run_ids: [recon.phase_run_id, scan.phase_run_id, verify.phase_run_id],
         published_at: new Date().toISOString(),
         artifacts: artifactHashes(summary, html),
-        draft_included: Boolean(draft)
+        draft_included: Boolean(draft),
+        excluded_unverified: excluded,
+        guidance: { available: guidanceAvailable },
+        scanners: view.scanners
       };
-      appendAudit(config.dataRoot, slug, {
+      auditOrFail(config.dataRoot, slug, {
         correlation_id: req.correlationId ?? newId(),
         timestamp: new Date().toISOString(),
         slug,

@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { Router } from 'express';
 import { AppError, newId, type Approval, type Hint, type Scope } from '@pt/contracts';
-import { acquireRun, approvalGate, rateLimit, releaseRun, targetAllowed } from '@pt/guardrails';
+import { acquireRun, approvalGate, hintHost, rateLimit, releaseRun, targetAllowed } from '@pt/guardrails';
 import { appendAudit, ApprovalRepo, ScopeRepo, workspaceDir, writeHint } from '@pt/store';
+import { auditOrFail } from '../phases/audit.js';
 import type { OrchestratorConfig } from '../config.js';
 import type { SopAdapter } from '@pt/services';
 import { withEgress } from '../runtime/egress.js';
@@ -38,7 +39,7 @@ export function sopRouter(opts: { config: OrchestratorConfig; adapter?: SopAdapt
       acquired = true;
       if (!opts.adapter) throw new AppError(502, 'assessment_failed', 'Cybermes is not configured');
 
-      appendAudit(opts.config.dataRoot, slug, {
+      auditOrFail(opts.config.dataRoot, slug, {
         correlation_id: req.correlationId ?? newId(),
         timestamp: new Date().toISOString(),
         slug,
@@ -61,16 +62,25 @@ export function sopRouter(opts: { config: OrchestratorConfig; adapter?: SopAdapt
         })
       );
       if (!result.ok) {
-        throw new AppError(
-          result.code === 'timeout' ? 504 : 502,
-          result.code === 'timeout' ? 'assessment_timeout' : 'assessment_failed',
-          result.message
-        );
+        appendAudit(opts.config.dataRoot, slug, {
+          correlation_id: req.correlationId ?? newId(),
+          timestamp: new Date().toISOString(),
+          slug,
+          actor: req.actor ?? 'system',
+          action: 'sop.degraded',
+          phase: 'sop',
+          input_hash: null,
+          decision: 'deny',
+          reason: result.code === 'timeout' ? 'guidance_unavailable' : result.code
+        });
+        res.status(202).json({ hints: 0, guidance: 'unavailable' });
+        return;
       }
       let written = 0;
       for (const hint of result.value.hints as Hint[]) {
-        if (!targetAllowed(scope, hint.target)) continue;
-        writeHint(opts.config.dataRoot, { ...hint, slug, scope_hash: scopeHash, phase: 'sop' });
+        const target = hintHost(hint.target);
+        if (!targetAllowed(scope, target)) continue;
+        writeHint(opts.config.dataRoot, { ...hint, target, slug, scope_hash: scopeHash, phase: 'sop' });
         written += 1;
       }
       res.status(202).json({ hints: written });

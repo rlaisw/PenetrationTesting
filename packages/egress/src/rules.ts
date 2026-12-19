@@ -7,6 +7,7 @@ export function buildEgressPlan(input: {
   chain?: string;
   interfaceName?: string;
   allowedIps: string[];
+  allowedLlmIps?: string[];
 }): EgressPlan {
   const table = input.table ?? 'inet';
   const chain = input.chain ?? 'pt_egress';
@@ -21,14 +22,17 @@ export function buildEgressPlan(input: {
     ips.push(raw);
   }
   if (ips.length === 0) throw new Error('egress needs at least one allowed IP');
+  const llm = (input.allowedLlmIps ?? []).filter((raw) => isIP(raw) !== 0);
   const set = `{ ${ips.join(', ')} }`;
+  const llmSet = llm.length ? `{ ${llm.join(', ')} }` : '';
   return {
     apply: [
       `nft add table ${table} filter`,
       `nft 'add chain ${table} filter ${chain} { type filter hook output priority 0; }'`,
       `nft flush chain ${table} filter ${chain}`,
-      `nft add rule ${table} filter ${chain} iifname "${iface}" ip daddr != ${set} reject`,
-      `nft add rule ${table} filter ${chain} iifname "${iface}" ip daddr ${set} accept`
+      `nft add rule ${table} filter ${chain} iifname "${iface}" ip daddr ${set} accept`,
+      ...(llmSet ? [`nft add rule ${table} filter ${chain} iifname "${iface}" ip daddr ${llmSet} accept`] : []),
+      `nft add rule ${table} filter ${chain} iifname "${iface}" reject`
     ],
     cleanup: [`nft flush chain ${table} filter ${chain}`]
   };

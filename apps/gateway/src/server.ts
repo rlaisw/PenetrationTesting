@@ -83,7 +83,9 @@ const isMain =
 if (isMain) {
   const config = loadConfig();
   const port = Number(process.env.GATEWAY_PORT ?? 3002);
-  createApp({ config }).listen(port, () => {
+  const server = createApp({ config }).listen(port, () => {
     console.log(`gateway listening on http://localhost:${port}`);
   });
+  server.requestTimeout = 0;
+  server.headersTimeout = 65_000;
 }

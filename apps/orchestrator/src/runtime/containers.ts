@@ -21,8 +21,8 @@ export function dockerRunArgs(spec: RunSpec): string[] {
   return args;
 }
 
-export function applyEgress(allowedIps: string[]): () => void {
-  const plan = buildEgressPlan({ allowedIps });
+export function applyEgress(allowedIps: string[], allowedLlmIps: string[] = []): () => void {
+  const plan = buildEgressPlan({ allowedIps, allowedLlmIps });
   for (const command of plan.apply) {
     const result = spawnSync('sh', ['-c', command], { encoding: 'utf8' });
     if (result.status !== 0) throw new Error(`egress rule failed: ${command}`);

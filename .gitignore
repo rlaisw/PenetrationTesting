@@ -20,6 +20,16 @@ node_modules/
 
 # Runtime data and test artifacts
 /data/
+/apps/gateway/data/
+/strix_runs/
+/apps/orchestrator/strix_runs/
 /coverage/
 /test-results/
 /playwright-report/
+
+# Host-local install artifacts
+/install/manifest.json
+/install/readiness.json
+/install/secrets.env
+/install/*.env
+/install/validation.md

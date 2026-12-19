@@ -33,11 +33,15 @@ export interface Hint {
   slug: string;
   scope_hash: string;
   target: string;
-  source_package: "strix-recon" | "strix-scan" | "cybermes";
+  source_package: "strix-recon" | "strix-scan" | "cybermes" | "artex-scan";
   title: string;
   evidence_ref: string;
   detail: {};
   created_at: string;
+  lane?: "recon" | "scan" | "scan-artex" | "sop";
+  endpoint?: string;
+  weakness_class?: string;
+  sources?: string[];
 }
 
 export interface PhaseRun {
@@ -105,6 +109,22 @@ export interface ReportManifest {
     report_html: Artifact;
   };
   draft_included: boolean;
+  excluded_unverified?: number;
+  guidance?: {
+    available: boolean;
+  };
+  scanners?: {
+    strix?: {
+      status: "ran" | "failed" | "disabled";
+      candidates: number;
+      confirmed: number;
+    };
+    artex?: {
+      status: "ran" | "failed" | "disabled";
+      candidates: number;
+      confirmed: number;
+    };
+  };
 }
 export interface Artifact {
   path: string;
@@ -159,5 +179,6 @@ export interface VerifiedFinding {
   verified_at: string;
   verifier: string;
   retest_status: ("still-reproducible" | "fixed" | "cannot-confirm") | null;
+  verification_mode?: "independent" | "self-verified";
 }
 

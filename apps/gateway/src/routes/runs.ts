@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { AppError, newId, sha256, signAssertion } from '@pt/contracts';
+import { postJson } from '../http/post.js';
 import { findRunOwner, PhaseRepo } from '@pt/store';
 import type { GatewayConfig } from '../config.js';
 import { requireUser } from '../auth/middleware.js';
@@ -23,20 +24,10 @@ async function forward(
     exp: Math.floor(Date.now() / 1000) + 60
   });
   try {
-    const response = await fetch(`${config.orchestratorUrl}${path}`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-pt-assertion': JSON.stringify(assertion),
-        'x-correlation-id': correlationId
-      },
-      body: JSON.stringify(body ?? {})
+    return await postJson(`${config.orchestratorUrl}${path}`, body ?? {}, {
+      'x-pt-assertion': JSON.stringify(assertion),
+      'x-correlation-id': correlationId
     });
-    return {
-      status: response.status,
-      text: await response.text(),
-      contentType: response.headers.get('content-type') ?? 'application/json'
-    };
   } catch {
     throw new AppError(502, 'assessment_failed', 'Assessment service is unreachable');
   }

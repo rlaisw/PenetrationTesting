@@ -35,6 +35,18 @@ function inCidr(ip: string, cidr: string): boolean {
   return (ipToInt(ip) & mask) === (ipToInt(base) & mask);
 }
 
+export function hintHost(raw: string): string {
+  const value = raw.trim();
+  if (value === '') throw new Error('invalid target');
+  if (value.includes('://')) return normalizeTarget(new URL(value).hostname);
+  if (value.startsWith('*.') || value.includes('/')) return normalizeTarget(value);
+  try {
+    return normalizeTarget(new URL(`http://${value}`).hostname);
+  } catch {
+    return normalizeTarget(value);
+  }
+}
+
 export function targetAllowed(scope: Scope, rawTarget: string): boolean {
   const target = normalizeTarget(rawTarget);
   const exclusions = scope.exclusions.map((e) => e.toLowerCase());

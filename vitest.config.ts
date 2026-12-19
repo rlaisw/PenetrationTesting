@@ -10,7 +10,8 @@ export default defineConfig({
       '@pt/store': r('./packages/store/src/index.ts'),
       '@pt/guardrails': r('./packages/guardrails/src/index.ts'),
       '@pt/services': r('./packages/services/src/index.ts'),
-      '@pt/egress': r('./packages/egress/src/index.ts')
+      '@pt/egress': r('./packages/egress/src/index.ts'),
+      '@pt/install': r('./packages/install/src/index.ts')
     }
   },
   test: {

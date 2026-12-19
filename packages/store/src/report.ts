@@ -11,8 +11,27 @@ const esc = (value: string): string =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-export function renderSummary(findings: VerifiedFinding[], draft: string | null): string {
+export type ReportExtras = {
+  excluded?: number;
+  guidanceAvailable?: boolean;
+  scanners?: Record<string, { status: string; candidates: number; confirmed: number }>;
+};
+
+export function renderSummary(
+  findings: VerifiedFinding[],
+  draft: string | null,
+  extras: ReportExtras = {}
+): string {
   const lines = ['# Penetration Test Report', '', `Verified findings: ${findings.length}`, ''];
+  if (extras.excluded) lines.push(`Excluded unverified findings: ${extras.excluded}`, '');
+  if (extras.guidanceAvailable === false) lines.push('Package guidance: unavailable', '');
+  if (extras.scanners) {
+    lines.push('Scanner coverage:', '');
+    for (const [name, coverage] of Object.entries(extras.scanners)) {
+      lines.push(`- ${name}: ${coverage.status} (${coverage.candidates} candidates, ${coverage.confirmed} confirmed)`);
+    }
+    lines.push('');
+  }
   for (const f of findings) {
     lines.push(`## ${f.title}`, '', `- Severity: ${f.severity}`, `- Target: ${f.target}`, '');
     if (f.retest_status) lines.push(`- Retest status: ${f.retest_status}`, '');
@@ -22,7 +41,11 @@ export function renderSummary(findings: VerifiedFinding[], draft: string | null)
   return lines.join('\n');
 }
 
-export function renderHtml(findings: VerifiedFinding[], draft: string | null): string {
+export function renderHtml(
+  findings: VerifiedFinding[],
+  draft: string | null,
+  extras: ReportExtras = {}
+): string {
   const items = findings
     .map(
       (f) =>
@@ -35,7 +58,16 @@ export function renderHtml(findings: VerifiedFinding[], draft: string | null): s
   const draftSection = draft
     ? `<section class="draft"><h2>Remediation Draft (unverified)</h2><pre>${esc(draft)}</pre></section>`
     : '';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Report</title></head><body><h1>Penetration Test Report</h1>${items}${draftSection}</body></html>`;
+  const excluded = extras.excluded
+    ? `<p>Excluded unverified findings: ${extras.excluded}</p>`
+    : '';
+  const guidance = extras.guidanceAvailable === false ? '<p>Package guidance: unavailable</p>' : '';
+  const coverage = extras.scanners
+    ? `<p>Scanner coverage:</p><ul>${Object.entries(extras.scanners)
+        .map(([name, item]) => `<li>${name}: ${item.status} (${item.candidates} candidates, ${item.confirmed} confirmed)</li>`)
+        .join('')}</ul>`
+    : '';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Report</title></head><body><h1>Penetration Test Report</h1>${guidance}${coverage}${items}${excluded}${draftSection}</body></html>`;
 }
 
 export function publishReport(

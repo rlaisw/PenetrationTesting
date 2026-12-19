@@ -7,6 +7,7 @@ import type { GatewayConfig } from '../config.js';
 import { requireUser } from '../auth/middleware.js';
 import type { Revocation } from '../auth/revocation.js';
 import { auditDeny, auditRead } from '../audit.js';
+import { postJson } from '../http/post.js';
 
 function reportDirs(config: GatewayConfig, slug: string): string[] {
   const dir = path.join(workspaceDir(config.dataRoot, slug), 'reports');
@@ -84,16 +85,11 @@ export function reportsRouter(opts: { config: GatewayConfig; revocation: Revocat
         body_sha256: sha256(req.body ?? {}),
         exp: Math.floor(Date.now() / 1000) + 60
       });
-      const response = await fetch(`${opts.config.orchestratorUrl}/reports/build`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-pt-assertion': JSON.stringify(assertion),
-          'x-correlation-id': correlationId
-        },
-        body: JSON.stringify(req.body ?? {})
+      const response = await postJson(`${opts.config.orchestratorUrl}/reports/build`, req.body ?? {}, {
+        'x-pt-assertion': JSON.stringify(assertion),
+        'x-correlation-id': correlationId
       });
-      res.status(response.status).type('application/json').send(await response.text());
+      res.status(response.status).type('application/json').send(response.text);
     } catch {
       next(new AppError(502, 'assessment_failed', 'Assessment service is unreachable'));
     }
